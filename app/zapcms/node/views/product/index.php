@@ -217,10 +217,13 @@ document.addEventListener('DOMContentLoaded', function () {
 function nodeBatchPost(payload, successMsg) {
     var load = Zap.loading('正在处理...');
     $.ajax({
-        url: '<?php echo Url::action("Node@{$_controller}/batch"); ?>',
+        // 带上列表当前的查询串（type/cid 等），后端据此校验可操作的模型范围
+        url: '<?php echo Url::action("Node@{$_controller}/batch"); ?>' + (window.location.search || ''),
         method: 'post',
         data: payload,
-        traditional: true,
+        // 数组参数按 ids[]=1&ids[]=2 序列化（traditional:true 会变成 ids=1&ids=2，
+        // PHP 只保留最后一个值，导致多选时只处理一条）
+        traditional: false,
         dataType: 'json',
         success: function (res) {
             if (res.code === 0) {

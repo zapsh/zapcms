@@ -53,16 +53,31 @@ class AbstractNodeType
 
     }
 
+    /**
+     * 当前请求生效的节点类型
+     * 模型专用入口（如 product）直接返回模型标识；
+     * 通用内容管理（default）允许 ?type=xxx 按模型筛选，返回空串表示不限模型（全部内容）
+     */
+    protected function resolveRequestType(): string
+    {
+        $type = (string) $this->nodeType;
+        if ($type !== 'default') {
+            return $type;
+        }
+        $typeFilter = trim((string) Request::get('type', ''));
+        if ($typeFilter !== '' && $typeFilter !== 'default'
+            && !NodeType::isVirtual($typeFilter) && NodeType::getID($typeFilter)) {
+            return $typeFilter;
+        }
+        return '';
+    }
+
     //controller actions
     public function index(){
         $data['title'] = $this->getTitle("%s管理");
         $data['page_title'] = $data['title'];
-        $baseType = (string) $this->nodeType;
-        if ($baseType === 'default') {
-            // 通用内容管理允许通过 ?type=xxx 按模型筛选；无有效值时显示全部模型
-            $typeFilter = trim((string) Request::get('type', ''));
-            $baseType   = ($typeFilter !== '' && NodeType::getID($typeFilter)) ? $typeFilter : '';
-        }
+        // 通用内容管理允许通过 ?type=xxx 按模型筛选；无有效值时显示全部模型
+        $baseType = $this->resolveRequestType();
         $conditions = ['where'=>[]];
         if ($baseType !== '') {
             $conditions['where']['n.node_type'] = $baseType;
@@ -654,9 +669,20 @@ class AbstractNodeType
         }
 
         // 只允许操作当前模型的节点（防止跨模型误伤），一次查询完成过滤
-        $ph = implode(',', array_fill(0, count($ids), '?'));
+        // 批量请求同样按列表的生效模型校验：通用入口带 ?type=xxx 时只放行该模型，
+        // 未指定模型时放行全部非虚拟类型（与列表展示范围一致）
+        $nodeType = $this->resolveRequestType();
+        $ph   = implode(',', array_fill(0, count($ids), '?'));
+        $params = $ids;
+        $sql  = "SELECT id FROM {node} WHERE id IN ({$ph})";
+        if ($nodeType !== '') {
+            $sql .= " AND node_type = ?";
+            $params[] = $nodeType;
+        } else {
+            $sql .= " AND node_type NOT IN ('category', 'tag')";
+        }
         $valid = array_map('intval', array_column(
-            DB::query("SELECT id FROM {node} WHERE id IN ({$ph}) AND node_type = ?", array_merge($ids, [$this->nodeType]))->fetchAll(),
+            DB::query($sql, $params)->fetchAll(),
             'id'
         ));
         if ($valid === []) {
