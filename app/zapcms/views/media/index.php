@@ -1167,7 +1167,9 @@ $defaultStorage = $hasCloud ? ($storageMode === 'both' ? 'local' : 'cloud') : ''
     }, false);
 
     // 防止拖到窗口其他区域时浏览器直接打开文件
-    $(document).on('dragover drop', function (e) { e.preventDefault(); });
+    // 先解绑再绑定：Zap.reload() 重新执行脚本时不会叠加处理器
+    $(document).off('dragover.mediaDropGuard drop.mediaDropGuard')
+        .on('dragover.mediaDropGuard drop.mediaDropGuard', function (e) { e.preventDefault(); });
 
     // ============ 目录树右键菜单 ============
     const $treeCtx = $('#mediaTreeContextMenu');

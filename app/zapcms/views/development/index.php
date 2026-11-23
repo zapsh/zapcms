@@ -529,7 +529,9 @@ $(function() {
     });
 
     // Ctrl+S 保存
-    $(document).on('keydown', function(e) {
+    // 先解绑再绑定：Zap.reload() 重新执行脚本时不会叠加处理器（否则一次 Ctrl+S 会重复保存）
+    $(document).off('keydown.devSaveShortcut')
+        .on('keydown.devSaveShortcut', function(e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 's') {
             e.preventDefault();
             saveCurrentFile();

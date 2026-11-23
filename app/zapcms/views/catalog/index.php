@@ -149,13 +149,17 @@ IS_AJAX !== true && $this->layout('layouts/common');
     var childrenUrl = '<?php echo Url::action("Catalog@children"); ?>';
 
     // 展开/折叠：点开才 AJAX 取子级
-    $(document).on('click', '.tree-toggle', function () {
-        toggleBranch(parseInt($(this).data('id'), 10));
-    });
+    // Zap.reload() 是 AJAX 替换内容容器并重新执行本脚本，document 级委托不先解绑的话，
+    // 每刷新一次就多绑一个处理器：一次点击并发发多次请求，子级被重复插入（出现两行同一个 #id）
+    $(document).off('click.zapCatalogTree', '.tree-toggle')
+        .on('click.zapCatalogTree', '.tree-toggle', function () {
+            toggleBranch(parseInt($(this).data('id'), 10));
+        });
 
     function toggleBranch(id) {
         var $row = $('#treeBody .catalog-row[data-id="' + id + '"]');
-        if (!$row.length) return;
+        // 请求进行中不再重复发起，避免多次返回时重复插入同一批子级
+        if (!$row.length || $row.data('loading')) return;
         var depth = parseInt($row.data('depth'), 10);
         var $ic = $row.find('.tree-toggle i');
         if ($ic.hasClass('fa-chevron-down')) {
@@ -178,9 +182,24 @@ IS_AJAX !== true && $this->layout('layouts/common');
         }
     }
 
+    // 删除某行已渲染的所有后代行（重复加载前先清理，保证幂等）
+    function removeDescendantRows($row) {
+        var depth = parseInt($row.data('depth'), 10);
+        var $next = $row.next();
+        while ($next.length && parseInt($next.data('depth') || 0, 10) > depth) {
+            var $rm = $next;
+            $next = $next.next();
+            $rm.remove();
+        }
+    }
+
     // 按父级取子级并插入（pid=0 为根；$afterRow 为 null 时追加到树根）
     function loadChildren(pid, $afterRow) {
+        var hasParent = !!($afterRow && $afterRow.length);
+        if (hasParent) { $afterRow.data('loading', true); }
+
         $.getJSON(childrenUrl, {parent_id: pid}, function (res) {
+            if (hasParent) { $afterRow.data('loading', false); }
             if (pid === 0) { $('#treeLoading').remove(); }
             if (res.code !== 0 || !res.nodes || !res.nodes.length) {
                 if (pid === 0) {
@@ -190,26 +209,39 @@ IS_AJAX !== true && $this->layout('layouts/common');
                         '<small>暂无栏目数据</small></td></tr>'
                     );
                 }
-                if ($afterRow && $afterRow.length) {
+                if (hasParent) {
                     $afterRow.data('loaded', true);
                     var $ie = $afterRow.find('.tree-toggle i');
                     if ($ie.length) { $ie.removeClass('fa-chevron-right').addClass('fa-chevron-down'); }
                 }
                 return;
             }
-            var baseDepth = ($afterRow && $afterRow.length)
-                ? (parseInt($afterRow.data('depth'), 10) + 1)
-                : 0;
+            var baseDepth = hasParent ? (parseInt($afterRow.data('depth'), 10) + 1) : 0;
+
+            // 先清掉该父级上一次渲染的子级，再插入本次结果（重复加载时保持幂等，不产生重复行）
+            if (hasParent) { removeDescendantRows($afterRow); }
+
+            // 已在树里的 id 不再重复插入（防御重复请求/重复点击造成的重复行）
+            var existing = {};
+            $('#treeBody .catalog-row').each(function () { existing[parseInt($(this).data('id'), 10)] = true; });
+
             var html = '';
-            res.nodes.forEach(function (n) { html += renderRow(n, baseDepth); });
-            if ($afterRow && $afterRow.length) {
+            res.nodes.forEach(function (n) {
+                if (existing[parseInt(n.id, 10)]) { return; }
+                html += renderRow(n, baseDepth);
+            });
+
+            if (hasParent) {
                 $afterRow.after(html);
                 $afterRow.data('loaded', true);
                 $afterRow.find('.tree-toggle i').removeClass('fa-chevron-right').addClass('fa-chevron-down');
-            } else {
+            } else if (html !== '') {
                 $('#treeBody').append(html);
             }
             updateSelectedCount();
+        }).fail(function () {
+            // 请求失败同样复位，避免该节点因 loading 标记卡死、再也无法展开
+            if (hasParent) { $afterRow.data('loading', false); }
         });
     }
 

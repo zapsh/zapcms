@@ -57,7 +57,10 @@ use zap\facades\Url;
     }
 
     // 懒加载展开子栏目
-    $(document).on('click', '.mlm-tree-toggle', function (e) {
+    // Zap.reload() 以 AJAX 替换内容并重新执行本脚本，document 级委托须先解绑再绑定，
+    // 否则每刷新一次就多一个处理器，一次点击会重复触发（如重复插入子级）
+    $(document).off('click.mlmTreeToggle', '.mlm-tree-toggle')
+        .on('click.mlmTreeToggle', '.mlm-tree-toggle', function (e) {
         e.preventDefault();
         var $a = $(this);
         var id = parseInt($a.data('id'), 10);
@@ -216,7 +219,8 @@ use zap\facades\Url;
     }
 
     // 展开/折叠菜单项编辑面板（WordPress 式 ▼ 切换）
-    $(document).on('click', '.mi-toggle', function (e){
+    $(document).off('click.miToggle', '.mi-toggle')
+        .on('click.miToggle', '.mi-toggle', function (e){
         e.preventDefault();
         var $panel = $(this).closest('.mi-item').find('.mi-meta-panel');
         $panel.toggleClass('d-none');
@@ -349,7 +353,8 @@ use zap\facades\Url;
         miZoneKey = null;
 
     // 整行（mi-bar）可起拽；点按钮/链接/输入框不触发；禁用文本选择与原生拖拽
-    $(document).on('mousedown', '#miList .mi-bar', function (e){
+    $(document).off('mousedown.miBar', '#miList .mi-bar')
+        .on('mousedown.miBar', '#miList .mi-bar', function (e){
         if (e.which !== 1) { return; } // 仅左键
         if ($(e.target).closest('.mi-toggle, button, a, input, select, textarea, label').length) { return; }
         e.preventDefault();
