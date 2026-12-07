@@ -276,3 +276,297 @@
 .note-placeholder {
   color: #6c757d;
 }
+
+// ===========================================================================
+// 后台布局定制（自 layouts/common.php 内联 <style> 迁移）
+// ---------------------------------------------------------------------------
+// 原先内联在布局里：无法被浏览器缓存、难以维护、且每次请求都重复下发。
+// 迁移到构建产物后随 zap-admin.css 一起带 hash 长期缓存。
+// 选择器与取值保持原样以维持既有视觉与优先级；品牌色统一改用 $primary，
+// 便于换肤（修改 _variables.scss 即可全局生效）。
+// ===========================================================================
+
+// ---- 卡片头工具按钮：避免贴边 + hover 反馈 ----
+.card-header .card-tools .btn-tool {
+  margin-right: .25rem;
+  border-radius: .375rem;
+
+  &:hover {
+    background-color: rgba($black, .06);
+  }
+}
+
+// ---- 顶部右侧图标小按钮：收紧左右内边距 ----
+.app-header .nav-icon-btn {
+  padding-left: .4rem !important;
+  padding-right: .4rem !important;
+}
+
+// ---- 用户/角色/权限 区导航 pills：激活态淡化（浅底+主色字）----
+.zap-section-pills .nav-link {
+  color: #6c757d;
+  background: transparent;
+  border: 1px solid transparent;
+
+  &:hover {
+    background: rgba($black, .04);
+  }
+
+  &.active {
+    background: rgba($primary, .10);
+    color: $primary;
+    font-weight: 600;
+    border-color: rgba($primary, .20);
+  }
+}
+
+// ---- 顶部栏目导航（列表与表单共用，需全局加载）----
+.zap-top-catalog-nav {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .5rem 1rem;
+  border-bottom: 1px solid var(--#{$prefix}border-color);
+  background: #fbfcfd;
+}
+
+.zap-top-catalog-label {
+  font-size: .78rem;
+  color: #6c757d;
+  white-space: nowrap;
+  text-decoration: none;
+
+  &:hover { color: $primary; }
+}
+
+.zap-top-catalog-scroll {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.zap-top-catalog-menu,
+.zap-top-catalog-dropdown {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zap-top-catalog-menu {
+  display: flex;
+  align-items: center;
+  gap: .15rem;
+  flex-wrap: wrap;
+}
+
+.zap-top-catalog-node {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.zap-top-catalog-entry {
+  display: flex;
+  align-items: center;
+  border-radius: .375rem;
+  transition: background-color .15s ease;
+
+  &:hover,
+  &.active { background: rgba($primary, .08); }
+}
+
+.zap-top-catalog-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .3rem .5rem;
+  color: #495057;
+  font-size: .8rem;
+  text-decoration: none;
+  white-space: nowrap;
+
+  i { font-size: .75rem; color: #8a939e; }
+}
+
+.zap-top-catalog-entry.active > .zap-top-catalog-link {
+  color: $primary;
+  font-weight: 600;
+}
+
+.zap-top-catalog-toggle {
+  border: 0;
+  background: transparent;
+  color: #8a939e;
+  padding: .25rem .35rem;
+  font-size: .65rem;
+  line-height: 1;
+
+  &:hover { color: $primary; }
+}
+
+.zap-top-catalog-dropdown {
+  min-width: 180px;
+  padding: .25rem 0;
+  border: 1px solid var(--#{$prefix}border-color);
+  border-radius: .5rem;
+  z-index: 1050;
+
+  .zap-top-catalog-entry { border-radius: 0; }
+
+  .zap-top-catalog-link {
+    width: 100%;
+    padding: .35rem .75rem;
+
+    &:hover {
+      background: rgba($primary, .07);
+      color: $primary;
+    }
+  }
+
+  .dropdown-submenu > .dropdown-menu {
+    left: 100%;
+    top: -.25rem;
+    margin-left: 0;
+    z-index: 1051;
+  }
+
+  .dropdown-submenu > .zap-top-catalog-entry .fa-chevron-right { font-size: .6rem; }
+}
+
+@media (hover: hover) {
+  .zap-top-catalog-nav .zap-top-catalog-node.has-children:hover > .dropdown-menu,
+  .zap-top-catalog-dropdown .dropdown-submenu:hover > .dropdown-menu { display: block; }
+}
+
+@media (max-width: 767.98px) {
+  .zap-top-catalog-nav { padding: .45rem .75rem; }
+  .zap-top-catalog-label { display: none; }
+}
+
+// ---- 内容页头部：标题与面包屑同高对齐，整体更紧凑 ----
+.app-main .app-content-header {
+  padding: 0;
+  margin-bottom: .5rem;
+}
+
+.app-content-header {
+  .row { align-items: center; }
+
+  h1 { font-size: 1rem !important; }
+
+  .page-subtitle {
+    font-size: .75rem;
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .breadcrumb {
+    margin: 0;
+    padding: 0;
+    font-size: .78rem;
+  }
+
+  .breadcrumb-item + .breadcrumb-item::before { padding: 0 .35rem; }
+
+  .zap-top-catalog-nav {
+    padding: .25rem 0 0;
+    margin-top: .25rem;
+    border-top: 1px solid var(--#{$prefix}border-color);
+    border-bottom: 0;
+    background: transparent;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .app-main .app-content-header { padding: 0; margin-bottom: .4rem; }
+
+  .app-content-header {
+    .row {
+      flex-wrap: nowrap;
+      --#{$prefix}gutter-x: .5rem;
+      --#{$prefix}gutter-y: 0;
+      align-items: center;
+    }
+
+    .row > div { width: auto; flex: 0 0 auto; padding: 0; }
+    .row > div:first-child { flex: 1 1 auto; min-width: 0; }
+
+    h1 { font-size: .95rem !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .page-subtitle { display: none; }
+
+    .breadcrumb { font-size: .72rem; justify-content: flex-end; white-space: nowrap; }
+  }
+}
+
+// ---- 深色模式：覆盖内容管理里写死的浅色值 ----
+[data-bs-theme="dark"] {
+  .zap-top-catalog-nav { background: transparent; }
+
+  .zap-top-catalog-label,
+  .zap-top-catalog-link { color: #c9d1d9; }
+
+  .zap-top-catalog-link i,
+  .zap-top-catalog-toggle { color: #8b949e; }
+
+  .zap-top-catalog-entry:hover,
+  .zap-top-catalog-entry.active { background: rgba($primary, .16); }
+
+  .zap-top-catalog-entry.active > .zap-top-catalog-link,
+  .zap-top-catalog-dropdown .zap-top-catalog-link:hover { color: #8ab4ff; }
+
+  .zap-top-catalog-toggle:hover { color: #8ab4ff; }
+
+  .zap-list-toolbar { background: var(--#{$prefix}body-bg); }
+
+  .zap-view-title,
+  .zap-empty-title { color: #e6edf3; }
+
+  .zap-status-pills .nav-link { background: #2a3038; color: #c9d1d9; }
+  .zap-status-pills .nav-link:hover { background: #343b45; color: #e6edf3; }
+
+  .zap-status-pills .nav-link.active {
+    background: rgba($primary, .18);
+    border-color: rgba($primary, .35);
+    color: #8ab4ff;
+  }
+
+  .zap-search-box .input-group-text {
+    background: var(--#{$prefix}body-bg) !important;
+    color: #8b949e;
+  }
+
+  .zap-node-list .table thead th {
+    color: #9aa4b0;
+    border-bottom-color: var(--#{$prefix}border-color);
+  }
+
+  .node-sub,
+  .zap-empty-desc { color: #8b949e; }
+
+  .zap-badge-type { background: #2b323b; color: #b8c2cc; border-color: #3a434d; }
+  .zap-badge-publish { background: #1f3529; color: #8fd3a6; border-color: #2d4a38; }
+  .zap-badge-draft { background: #30363d; color: #b8c2cc; border-color: #414b55; }
+  .zap-badge-trash { background: #3a272a; color: #e39a9a; border-color: #54373b; }
+
+  .zap-row-actions .btn { color: #9aa4b0; }
+  .zap-row-actions .btn:hover { background: #30363d; color: #8ab4ff; }
+
+  .zap-row-actions .zap-row-action-delete:hover {
+    color: #ff8a8a;
+    background: rgba(220, 53, 69, .18);
+  }
+
+  .zap-batch-bar {
+    background: rgba($primary, .08) !important;
+    border-color: rgba($primary, .25) !important;
+  }
+
+  .zap-empty-icon { background: #2b323b; color: #8b949e; }
+
+  .nav-underline .nav-link { color: #c9d1d9; }
+  .nav-underline .nav-link.active { color: #8ab4ff; border-bottom-color: #8ab4ff; }
+}
