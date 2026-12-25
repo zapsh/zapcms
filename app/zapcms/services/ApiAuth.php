@@ -17,14 +17,19 @@ final class ApiAuth
 {
     private const TOKEN_BYTES = 32;
 
+    /** @var array|null 当前 Bearer Token 的 scopes；null 表示会话认证或未解析 */
+    private static ?array $bearerScopes = null;
+
     /**
      * 解析当前请求的管理员 ID：会话优先，其次 Bearer Token。无则返回 null。
      */
     public static function resolve(): ?int
     {
+        self::$bearerScopes = null;
+
         if (Auth::isLogin()) {
             $id = (int) Auth::user('id');
-            return $id > 0 ? $id : null;
+            return ($id > 0 && self::isActiveAdmin($id)) ? $id : null;
         }
 
         $token = self::bearerToken();
@@ -33,6 +38,47 @@ final class ApiAuth
         }
 
         return null;
+    }
+
+    /**
+     * 确认管理员存在且处于启用状态。
+     */
+    private static function isActiveAdmin(int $adminId): bool
+    {
+        try {
+            $admin = DB::table('admin')->where('id', $adminId)->first();
+        } catch (\Throwable $e) {
+            return false;
+        }
+        return !empty($admin) && strcasecmp((string) ($admin['status'] ?? ''), 'activated') === 0;
+    }
+
+    /**
+     * 当前 Bearer Token 是否允许访问指定资源与方法。
+     *
+     * 会话认证或未限定 scopes 的 Token 返回 true；
+     * 限定 scopes 时支持 `resource:read` / `resource:write` / `resource:*` / `*`。
+     */
+    public static function allowsResource(string $resource, string $method): bool
+    {
+        if (self::$bearerScopes === null || self::$bearerScopes === []) {
+            return true;
+        }
+        $need = in_array(strtoupper($method), ['GET', 'HEAD', 'OPTIONS'], true) ? 'read' : 'write';
+        foreach (self::$bearerScopes as $scope) {
+            $scope = (string) $scope;
+            if ($scope === '*' || $scope === $resource . ':*'
+                || $scope === $resource . ':' . $need || $scope === $resource) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 当前请求是否使用 Bearer Token 认证 */
+    public static function isBearerRequest(): bool
+    {
+        return self::$bearerScopes !== null;
     }
 
     /**
@@ -59,13 +105,21 @@ final class ApiAuth
             return null;
         }
 
+        $adminId = (int) ($row['admin_id'] ?? 0);
+        if ($adminId <= 0 || !self::isActiveAdmin($adminId)) {
+            return null;
+        }
+
+        $scopes = json_decode((string) ($row['scopes'] ?? ''), true);
+        self::$bearerScopes = is_array($scopes) ? $scopes : [];
+
         // 更新最后使用时间（失败忽略，不影响鉴权）
         try {
             DB::update('api_tokens', ['last_used_at' => time()], ['id' => (int) $row['id']]);
         } catch (\Throwable $e) {
         }
 
-        return (int) $row['admin_id'];
+        return $adminId;
     }
 
     /**

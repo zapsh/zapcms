@@ -169,8 +169,8 @@ class RBAC
             }
             return true;
         } catch (\Throwable $e) {
-            // 授权体系异常时放行，避免全站不可用（可用性优先）
-            return false;
+            // 授权体系异常时按 fail-closed 处理：已登录用户拒绝访问，避免故障窗口越权
+            return (int) Auth::user('id') > 0;
         }
     }
 
@@ -187,16 +187,12 @@ class RBAC
         if (static::$menuRuleCache === null) {
             static::$menuRuleCache = Cache::get('rbac:menu_rules', function () {
                 $map = [];
-                try {
-                    $rows = DB::fetchAll('SELECT id, active_rule FROM {admin_menu}') ?: [];
-                    foreach ($rows as $row) {
-                        $rule = trim((string) ($row['active_rule'] ?? ''));
-                        if ($rule !== '') {
-                            $map[(int) $row['id']] = $rule;
-                        }
+                $rows = DB::fetchAll('SELECT id, active_rule FROM {admin_menu}') ?: [];
+                foreach ($rows as $row) {
+                    $rule = trim((string) ($row['active_rule'] ?? ''));
+                    if ($rule !== '') {
+                        $map[(int) $row['id']] = $rule;
                     }
-                } catch (\Throwable $e) {
-                    $map = [];
                 }
                 return $map;
             }, 3600);

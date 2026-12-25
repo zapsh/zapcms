@@ -24,6 +24,8 @@ use zapcms\models\Comment;
  */
 class CommentController extends AdminController
 {
+    protected string $permKey = 'admin_menu_17';
+
     /**
      * 评论列表
      */

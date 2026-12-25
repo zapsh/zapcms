@@ -34,4 +34,18 @@ return [
         // 'mirror.example.com',
     ],
 
+    /*
+     * 插件市场下载源主机白名单（小写主机名，不含端口）。
+     * 自建 zapsite 包管理市场及其对象存储域名需在此放行。
+     */
+    'allowed_market_hosts' => [
+        // 'market.example.com',
+    ],
+
+    /*
+     * 更新包下载时 SSL 校验失败是否允许降级重试（默认 false）。
+     * 降级会使更新包面临中间人替换风险，仅当 PHP 环境缺少 CA 根证书时临时开启。
+     */
+    'update_insecure_fallback' => false,
+
 ];

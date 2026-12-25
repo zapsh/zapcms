@@ -262,34 +262,59 @@ class ZapPackageManager
      */
     protected function curlGetRequest(string $url, bool $verify): array
     {
-        $ch = curl_init();
-        curl_setopt_array($ch, [
-            CURLOPT_URL            => $url,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT        => $this->timeout,
-            CURLOPT_SSL_VERIFYPEER => $verify,
-            CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
-            CURLOPT_USERAGENT      => 'ZAPCMS/' . ZAP_CMS_VERSION,
-            CURLOPT_HTTPHEADER     => [
-                'Accept: application/json',
-                'X-ZAPCMS-VERSION: ' . ZAP_CMS_VERSION,
-                'X-ZAPCMS-SITE: ' . ($_SERVER['HTTP_HOST'] ?? ''),
-            ],
-        ]);
+        // 手工跟随重定向：逐跳校验目标主机在白名单内且为 HTTPS，
+        // 避免 "允许域名 302 跳转到任意主机" 绕过 isAllowedSource()
+        for ($hop = 0; $hop < 5; $hop++) {
+            $parts = parse_url($url);
+            if (!is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+                || !$this->isAllowedSource($url)) {
+                return ['body' => '', 'code' => 0, 'errno' => 0, 'error' => '不允许的请求地址或重定向目标'];
+            }
 
-        $body  = curl_exec($ch);
-        $code  = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $errno = curl_errno($ch);
-        $error = curl_error($ch);
+            $ch = curl_init();
+            curl_setopt_array($ch, [
+                CURLOPT_URL            => $url,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_HEADER         => true,
+                CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_TIMEOUT        => $this->timeout,
+                CURLOPT_SSL_VERIFYPEER => $verify,
+                CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
+                CURLOPT_USERAGENT      => 'ZAPCMS/' . ZAP_CMS_VERSION,
+                CURLOPT_HTTPHEADER     => [
+                    'Accept: application/json',
+                    'X-ZAPCMS-VERSION: ' . ZAP_CMS_VERSION,
+                    'X-ZAPCMS-SITE: ' . ($_SERVER['HTTP_HOST'] ?? ''),
+                ],
+            ]);
 
-        return [
-            'body'  => $body === false ? '' : (string)$body,
-            'code'  => $code,
-            'errno' => $errno,
-            'error' => $error,
-        ];
+            $raw       = curl_exec($ch);
+            $code      = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $errno     = curl_errno($ch);
+            $error     = curl_error($ch);
+            $headSize  = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
+            $raw       = $raw === false ? '' : (string)$raw;
+            $headers   = substr($raw, 0, $headSize);
+            $bodyText  = substr($raw, $headSize);
+            unset($ch);
+
+            if ($code >= 300 && $code < 400 && preg_match('/^Location:\s*(\S+)\s*$/im', $headers, $m)) {
+                $loc = trim($m[1]);
+                // 相对 Location 基于当前 URL 解析
+                $url = str_starts_with($loc, 'http') ? $loc : (rtrim(dirname($url), '/') . '/' . ltrim($loc, '/'));
+                continue;
+            }
+
+            return [
+                'body'  => $bodyText,
+                'code'  => $code,
+                'errno' => $errno,
+                'error' => $error,
+            ];
+        }
+
+        return ['body' => '', 'code' => 0, 'errno' => 0, 'error' => '重定向次数过多'];
     }
 
     /**
@@ -426,7 +451,7 @@ class ZapPackageManager
             }
 
             $ch = curl_init();
-            curl_setopt_array($ch, [
+            $curlOptions = [
                 CURLOPT_URL            => $url,
                 CURLOPT_FILE           => $fp,
                 CURLOPT_FOLLOWLOCATION => true,
@@ -435,7 +460,13 @@ class ZapPackageManager
                 CURLOPT_SSL_VERIFYPEER => $verify,
                 CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
                 CURLOPT_USERAGENT      => 'ZAPCMS/' . ZAP_CMS_VERSION,
-            ]);
+            ];
+            if (defined('CURLOPT_REDIR_PROTOCOLS_STR')) {
+                $curlOptions[CURLOPT_REDIR_PROTOCOLS_STR] = 'https';
+            } else {
+                $curlOptions[CURLOPT_REDIR_PROTOCOLS] = CURLPROTO_HTTPS;
+            }
+            curl_setopt_array($ch, $curlOptions);
 
             $success = curl_exec($ch);
             $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);

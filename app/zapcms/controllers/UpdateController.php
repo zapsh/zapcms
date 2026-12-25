@@ -13,6 +13,8 @@ use zap\http\Response;
  */
 class UpdateController extends AdminController
 {
+    protected string $permKey = 'admin_menu_10';
+
     protected ZapUpdate $updater;
 
     public function __construct()

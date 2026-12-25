@@ -31,6 +31,18 @@ class ApiDispatch extends Controller
             $this->json(['code' => 401, 'msg' => '未认证'], 401);
             return;
         }
+
+        $segments = array_values(array_filter(explode('/', $any), static fn ($s) => $s !== ''));
+        $resource = $segments[0] ?? 'index';
+        if (!\zapcms\services\ApiAuth::allowsResource($resource, \zap\http\Request::method())) {
+            $this->json(['code' => 403, 'msg' => 'Token 无此资源权限'], 403);
+            return;
+        }
+        // 会话态写操作仍需 CSRF 校验；Bearer Token 请求不依赖 Cookie，天然免疫 CSRF
+        if (!\zapcms\services\ApiAuth::isBearerRequest()) {
+            \zapcms\support\Csrf::guard('api/admin/' . $resource);
+        }
+
         $this->ensureRbac()->setUser($adminId);
         $this->routeToController('admin', $any);
     }

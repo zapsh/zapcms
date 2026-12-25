@@ -238,6 +238,10 @@ class ThemeController extends AdminController
 
     public function callCustomPage($method){
         $this->requirePerm('edit');
+        if (!preg_match('/^[a-zA-Z0-9_-]{1,64}$/', (string) $method)) {
+            Response::redirect(url_action('theme'))->with('error', '无效的自定义页面');
+            return;
+        }
         $theme = Option::get('website.theme','basic');
         $themeFile = themes_path("{$theme}/theme.json");
         if(!is_file($themeFile)){

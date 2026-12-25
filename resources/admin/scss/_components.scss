@@ -570,3 +570,357 @@
   .nav-underline .nav-link { color: #c9d1d9; }
   .nav-underline .nav-link.active { color: #8ab4ff; border-bottom-color: #8ab4ff; }
 }
+
+// ---- 控制台美化 ----------------------------------------------------------
+.dashboard-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: .85rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: .9rem;
+  border: 1px solid rgba(var(--#{$prefix}primary-rgb), .14);
+  background:
+    radial-gradient(120% 150% at 100% 0%, rgba(var(--#{$prefix}info-rgb), .12) 0%, rgba(var(--#{$prefix}info-rgb), 0) 62%),
+    linear-gradient(120deg, rgba(var(--#{$prefix}primary-rgb), .10) 0%, rgba(var(--#{$prefix}primary-rgb), .03) 100%),
+    var(--#{$prefix}body-bg);
+  box-shadow: 0 2px 12px rgba(15, 23, 42, .03);
+}
+
+.dashboard-hero-info {
+  display: flex;
+  align-items: center;
+  gap: .95rem;
+}
+
+.dashboard-hero-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: .9rem;
+  background: linear-gradient(135deg, #{$primary} 0%, #4f46e5 100%);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(var(--#{$prefix}primary-rgb), .28);
+}
+
+.dashboard-hero-title {
+  margin: 0 0 .25rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--#{$prefix}emphasis-color);
+}
+
+.dashboard-hero-subtitle {
+  font-size: .84rem;
+  color: var(--#{$prefix}secondary-color);
+}
+
+.dashboard-hero-date {
+  display: inline-block;
+  padding: .08rem .5rem;
+  background: var(--#{$prefix}body-bg);
+  border: 1px solid var(--#{$prefix}border-color);
+  border-radius: 999px;
+  font-size: .74rem;
+  color: var(--#{$prefix}secondary-color);
+}
+
+.dashboard-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+
+.dashboard-btn-ghost {
+  background: var(--#{$prefix}body-bg);
+  color: var(--#{$prefix}body-color);
+  border: 1px solid var(--#{$prefix}border-color);
+
+  &:hover {
+    border-color: rgba(var(--#{$prefix}primary-rgb), .4);
+    color: #{$primary};
+  }
+}
+
+@media (max-width: 575.98px) {
+  .dashboard-hero { padding: 1rem; border-radius: .75rem; }
+  .dashboard-hero-avatar { width: 42px; height: 42px; font-size: 1.1rem; }
+  .dashboard-hero-title { font-size: 1.05rem; }
+  .dashboard-hero-subtitle { font-size: .78rem; }
+  .dashboard-hero-date { display: none; }
+}
+
+// 统计卡片
+.dash-stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border-radius: .85rem;
+  border: 1px solid rgba(var(--stat-rgb), .16);
+  background:
+    linear-gradient(150deg, rgba(var(--stat-rgb), .11) 0%, rgba(var(--stat-rgb), .02) 65%, rgba(var(--stat-rgb), 0) 100%),
+    var(--#{$prefix}body-bg);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .03);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(var(--stat-rgb), .14);
+    border-color: rgba(var(--stat-rgb), .32);
+  }
+}
+
+.dash-stat-inner {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  padding: 1rem 1.05rem .9rem;
+}
+
+.dash-stat-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: .8rem;
+  background: rgba(var(--stat-rgb), .14);
+  color: rgb(var(--stat-rgb));
+  font-size: 1.2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dash-stat-value {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  color: var(--#{$prefix}emphasis-color);
+}
+
+.dash-stat-label {
+  margin-top: .2rem;
+  font-size: .82rem;
+  color: var(--#{$prefix}secondary-color);
+}
+
+.dash-stat-link {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .5rem 1.05rem;
+  font-size: .76rem;
+  text-decoration: none;
+  color: rgb(var(--stat-rgb));
+  border-top: 1px solid rgba(var(--stat-rgb), .1);
+  background: rgba(var(--stat-rgb), .03);
+  border-radius: 0 0 .85rem .85rem;
+
+  i {
+    font-size: .68rem;
+    transition: transform .2s ease;
+  }
+
+  &:hover {
+    background: rgba(var(--stat-rgb), .09);
+    color: rgb(var(--stat-rgb));
+    text-decoration: none;
+
+    i { transform: translateX(3px); }
+  }
+}
+
+[data-bs-theme="dark"] {
+  .dash-stat-link { filter: brightness(1.4); }
+}
+
+// 控制台信息卡片与表格
+#dashboardWidgets > .widget-slot { padding-bottom: 1.5rem; }
+
+.dash-card {
+  border: 1px solid var(--#{$prefix}border-color);
+  border-radius: .85rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, .03);
+  overflow: hidden;
+
+  &.mb-4 {
+    height: 100%;
+    margin-bottom: 0 !important;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &.collapsed-card.mb-4 { height: auto !important; }
+
+  > .card-body { flex: 1 1 auto; }
+}
+
+.dash-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .78rem 1rem;
+  background: var(--#{$prefix}body-bg);
+  border-bottom: 1px solid var(--#{$prefix}border-color);
+  float: none;
+
+  &::before,
+  &::after { display: none !important; }
+
+  .card-title,
+  .card-tools {
+    float: none;
+    margin: 0;
+  }
+}
+
+.dash-card-title {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 600;
+  color: var(--#{$prefix}emphasis-color);
+}
+
+.dash-card-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: .5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .85rem;
+}
+
+.dash-count-pill {
+  font-size: .73rem;
+  font-weight: 500;
+  padding: .22rem .6rem;
+  border-radius: 999px;
+}
+
+.dash-table {
+  .dash-table-head th {
+    background: var(--#{$prefix}tertiary-bg);
+    color: var(--#{$prefix}secondary-color);
+    font-weight: 600;
+    font-size: .75rem;
+    padding: .62rem .75rem;
+    border-bottom: 1px solid var(--#{$prefix}border-color);
+    white-space: nowrap;
+  }
+
+  > tbody > tr > td {
+    padding: .66rem .75rem;
+    font-size: .85rem;
+    border-color: var(--#{$prefix}border-color);
+  }
+
+  > tbody > tr:last-child > td { border-bottom: 0; }
+}
+
+.dash-status {
+  font-weight: 500;
+  font-size: .72rem;
+  padding: .3rem .55rem;
+
+  i {
+    font-size: .42rem;
+    vertical-align: middle;
+    margin-top: -1px;
+  }
+}
+
+.dash-page-link { color: var(--#{$prefix}body-color); }
+
+.dash-action-btn {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: .45rem;
+  border: 1px solid var(--#{$prefix}border-color);
+  background: var(--#{$prefix}body-bg);
+  color: var(--#{$prefix}secondary-color);
+
+  &:hover {
+    color: #{$primary};
+    border-color: rgba(var(--#{$prefix}primary-rgb), .35);
+    background: rgba(var(--#{$prefix}primary-rgb), .06);
+  }
+}
+
+.dash-info-item {
+  border-bottom: 1px solid var(--#{$prefix}border-color);
+
+  &:last-child { border-bottom: 0; }
+}
+
+.dash-mini-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: .45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .8rem;
+  margin-right: .6rem;
+}
+
+.dash-info-label { font-size: .84rem; }
+.dash-info-value { font-size: .83rem; color: var(--#{$prefix}body-color); }
+
+.dash-user-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: .72rem;
+  font-weight: 600;
+}
+
+.dash-cat-badge {
+  background: var(--#{$prefix}tertiary-bg);
+  color: var(--#{$prefix}secondary-color);
+  font-size: .73rem;
+  padding: .18rem .5rem;
+  border-radius: .4rem;
+}
+
+.dash-level-badge {
+  font-size: .7rem;
+  padding: .28rem .5rem;
+  letter-spacing: .02em;
+}
+
+.dash-sys-table .dash-sys-label {
+  font-weight: 500;
+  color: var(--#{$prefix}body-color);
+  width: 150px;
+  white-space: nowrap;
+
+  i {
+    width: 1.1rem;
+    text-align: center;
+    margin-right: .5rem;
+  }
+}
+
+.dash-empty i { font-size: 1.75rem; opacity: .5; }

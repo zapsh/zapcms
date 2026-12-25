@@ -26,6 +26,49 @@ function json_response(array $data): void
     exit;
 }
 
+/**
+ * 校验并规范化安装器数据库输入，防止标识符注入与配置文件代码注入。
+ */
+function validateDbInput(array $db): array
+{
+    $driver   = (string) ($db['driver'] ?? 'mysql');
+    $dbname   = (string) ($db['dbname'] ?? 'zapcms');
+    $host     = (string) ($db['host'] ?? 'localhost');
+    $username = (string) ($db['username'] ?? 'root');
+    $password = (string) ($db['password'] ?? '');
+    $port     = (string) ($db['port'] ?? '3306');
+    $prefix   = (string) ($db['prefix'] ?? '');
+
+    $error = null;
+    if (!in_array($driver, ['mysql', 'sqlite'], true)) {
+        $error = '不支持的数据库驱动';
+    } elseif (!preg_match('/^[a-zA-Z0-9_-]{1,64}$/', $dbname)) {
+        $error = '数据库名称仅允许字母、数字、下划线和连字符（最长 64 位）';
+    } elseif (!preg_match('/^[a-zA-Z0-9_.:\[\]-]{1,255}$/', $host)) {
+        $error = '数据库主机地址不合法';
+    } elseif (!preg_match('/^\d{1,5}$/', $port) || (int)$port < 1 || (int)$port > 65535) {
+        $error = '数据库端口不合法';
+    } elseif (!preg_match('/^[a-zA-Z0-9_]{0,32}$/', $prefix)) {
+        $error = '数据表前缀仅允许字母、数字和下划线（最长 32 位）';
+    } elseif (strlen($username) > 128 || strlen($password) > 255) {
+        $error = '数据库账号或密码过长';
+    }
+
+    if ($error !== null) {
+        json_response(['code' => 1, 'msg' => $error]);
+    }
+
+    return [
+        'driver'   => $driver,
+        'dbname'   => $dbname,
+        'host'     => $host,
+        'username' => $username,
+        'password' => $password,
+        'port'     => $port,
+        'prefix'   => $prefix,
+    ];
+}
+
 // ── 已是完整安装则直接跳首页 ──────────────────────────────
 // 与 app/bootstrap.php 的 app_is_installed() 保持同一判定：
 // install.lock 与 config/database.php 同时存在才算安装完成，
@@ -127,13 +170,13 @@ function checkDatabaseConnectionAction()
         json_response(['code' => 1, 'msg' => '无效的请求令牌，请刷新页面重试']);
     }
 
-    $db       = \zap\http\Request::post('db', []);
-    $driver   = $db['driver'] ?? 'mysql';
-    $dbname   = $db['dbname'] ?? 'zapcms';
-    $host     = $db['host'] ?? 'localhost';
-    $username = $db['username'] ?? 'root';
-    $password = $db['password'] ?? '';
-    $port     = $db['port'] ?? '3306';
+    $db       = validateDbInput(\zap\http\Request::post('db', []));
+    $driver   = $db['driver'];
+    $dbname   = $db['dbname'];
+    $host     = $db['host'];
+    $username = $db['username'];
+    $password = $db['password'];
+    $port     = $db['port'];
 
     $options = [
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_OBJ,
@@ -190,14 +233,14 @@ function createDBSchemaAction()
         json_response(['code' => 1, 'msg' => '无效的请求令牌，请刷新页面重试']);
     }
 
-    $db     = \zap\http\Request::post('db', []);
-    $driver = $db['driver'] ?? 'mysql';
-    $dbname = $db['dbname'] ?? 'zapcms';
-    $host   = $db['host'] ?? 'localhost';
-    $username = $db['username'] ?? 'root';
-    $password = $db['password'] ?? '';
-    $port   = $db['port'] ?? '3306';
-    $prefix = $db['prefix'] ?? '';
+    $db       = validateDbInput(\zap\http\Request::post('db', []));
+    $driver   = $db['driver'];
+    $dbname   = $db['dbname'];
+    $host     = $db['host'];
+    $username = $db['username'];
+    $password = $db['password'];
+    $port     = $db['port'];
+    $prefix   = $db['prefix'];
 
     // 写临时数据库配置
     writeTempDbConfig($driver, $host, $port, $dbname, $username, $password, $prefix);
@@ -226,15 +269,15 @@ function importBaseDataAction()
         json_response(['code' => 1, 'msg' => '无效的请求令牌，请刷新页面重试']);
     }
 
-    $db       = \zap\http\Request::post('db', []);
+    $db       = validateDbInput(\zap\http\Request::post('db', []));
     $website  = \zap\http\Request::post('website', []);
-    $driver   = $db['driver'] ?? 'mysql';
-    $dbname   = $db['dbname'] ?? 'zapcms';
-    $host     = $db['host'] ?? 'localhost';
-    $username = $db['username'] ?? 'root';
-    $password = $db['password'] ?? '';
-    $port     = $db['port'] ?? '3306';
-    $prefix   = $db['prefix'] ?? '';
+    $driver   = $db['driver'];
+    $dbname   = $db['dbname'];
+    $host     = $db['host'];
+    $username = $db['username'];
+    $password = $db['password'];
+    $port     = $db['port'];
+    $prefix   = $db['prefix'];
 
     $websiteTitle    = $website['title'] ?? 'ZAP CMS';
     $websiteSlogan   = $website['slogan'] ?? 'OpenSource CMS';

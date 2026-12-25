@@ -170,7 +170,7 @@ use zap\facades\Url;
 
 <script>
 let currentPage = <?= $page ?: 1 ?>;
-let currentSearch = '<?= addslashes($search) ?>';
+let currentSearch = <?= json_encode((string) $search, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const installedPackages = <?= json_encode($installed ?? []) ?>;
 let allPlugins = []; // 缓存当前列表用于详情展示
 let installPkg = null;

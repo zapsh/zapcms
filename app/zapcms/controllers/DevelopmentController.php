@@ -9,6 +9,8 @@ use zap\view\View;
 
 class DevelopmentController extends AdminController
 {
+    protected string $permKey = 'admin_menu_13';
+
     public function index()
     {
         $path = '/' . trim(req()->get('path','/'),'/');
@@ -25,10 +27,20 @@ class DevelopmentController extends AdminController
     }
 
     public function getDir(){
+        $this->requirePerm('view');
         $path = '/' . trim(req()->get('path','/'),'/');
-        $realPath = realpath(app()->basePath($path) );
+        $realPath = $this->resolvePath((string) req()->get('path','/'), true);
+        if ($realPath === null) {
+            response(['code'=>1,'msg'=>'不允许访问该路径'])->withJson();
+            return;
+        }
         if(is_file($realPath) && is_readable($realPath)){
             response(['code'=>0,'msg'=>'','path'=>$path , 'type'=>'content' ,'filename'=>basename($realPath) , 'content'=>file_get_contents($realPath)])->withJson();
+            return;
+        }
+        if (!is_dir($realPath)) {
+            response(['code'=>1,'msg'=>'不允许访问该路径'])->withJson();
+            return;
         }
         $data = [];
         $fsIter = new FilesystemIterator($realPath,FilesystemIterator::KEY_AS_PATHNAME|FilesystemIterator::CURRENT_AS_FILEINFO|FilesystemIterator::SKIP_DOTS);
@@ -74,29 +86,10 @@ class DevelopmentController extends AdminController
             return;
         }
 
-        $realPath = realpath(app()->basePath($path));
-
-        // 安全检查：确保文件在项目目录内
-        $basePath = realpath(app()->basePath('/'));
-        if ($realPath === false) {
-            // 文件不存在，检查父目录是否在项目内
-            $parentDir = realpath(dirname(app()->basePath($path)));
-            if ($parentDir === false || strpos($parentDir, $basePath) !== 0) {
-                response(['code' => 1, 'msg' => '不允许访问该路径'])->withJson();
-                return;
-            }
-            $realPath = app()->basePath($path);
-        } else {
-            if (strpos($realPath, $basePath) !== 0) {
-                response(['code' => 1, 'msg' => '不允许访问该路径'])->withJson();
-                return;
-            }
-        }
-
-        // 不允许编辑 PHP 的 vendor 目录或 .git 目录
-        if (strpos($realPath, DIRECTORY_SEPARATOR . 'vendor' . DIRECTORY_SEPARATOR) !== false ||
-            strpos($realPath, DIRECTORY_SEPARATOR . '.git' . DIRECTORY_SEPARATOR) !== false) {
-            response(['code' => 1, 'msg' => '不允许编辑系统核心文件'])->withJson();
+        // 统一通过 resolvePath() 做规范化、目录边界与受保护目录校验
+        $realPath = $this->resolvePath($path, false);
+        if ($realPath === null) {
+            response(['code' => 1, 'msg' => '不允许访问该路径'])->withJson();
             return;
         }
 
@@ -372,9 +365,17 @@ class DevelopmentController extends AdminController
         $base = $this->baseDir();
         $abs  = $base . ($rel === '' ? '' : '/' . $rel);
 
-        // 受保护目录：vendor / .git（与 saveFile 保持一致）
+        // 受保护目录与敏感入口：禁止读取/修改密钥配置、依赖、版本库与运行时数据
         $probe = '/' . $rel . '/';
-        if (str_contains($probe, '/vendor/') || str_contains($probe, '/.git/')) {
+        foreach (['/vendor/', '/.git/', '/config/', '/var/'] as $blocked) {
+            if (str_contains($probe, $blocked)) {
+                return null;
+            }
+        }
+        if (in_array($rel, ['.htaccess', '.env', 'index.php', 'console'], true)) {
+            return null;
+        }
+        if (is_link($abs)) {
             return null;
         }
 
@@ -386,7 +387,7 @@ class DevelopmentController extends AdminController
         if ($check !== $base && !str_starts_with($check . '/', $base . '/')) {
             return null;
         }
-        return $abs;
+        return $mustExist ? $check : $abs;
     }
 
     /** 递归删除文件/目录 */

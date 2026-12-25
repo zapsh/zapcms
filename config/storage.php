@@ -6,7 +6,8 @@
 |--------------------------------------------------------------------------
 | 密钥来源（优先级从高到低）：
 |  1. 后台「系统设置 → 文件上传」填写并用 app_key 加密存入 options 表
-|     （secret.storage.*，autoload=0），需要 config/app_key（或 ZAP_APP_KEY）；
+|     （storage.oss.* / storage.cos.* / storage.r2.*，autoload=0），
+|     需要 config/config.php 的 app_key（或 ZAP_APP_KEY）；
 |  2. 本文件 / 环境变量（作为兜底与无 app_key 时的方案）。
 | 非敏感项（bucket / endpoint / CDN 域名 / 路径前缀 / 存储模式）在后台
 | 「系统设置 → 文件上传」里配置，键名统一为 upload.*。

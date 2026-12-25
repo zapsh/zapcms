@@ -7,6 +7,8 @@ storage/*
 !storage/images/*
 
 /config/config.php
+/config/database.php
+/config/backup.database.php
 /config/security.php
 
 .env

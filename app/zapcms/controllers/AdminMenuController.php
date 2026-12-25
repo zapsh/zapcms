@@ -16,6 +16,9 @@ use zap\view\View;
  */
 class AdminMenuController extends AdminController
 {
+    /** 后台菜单直接决定 RBAC 路由映射，写操作仅允许超管 */
+    protected string $permKey = 'admin_menu_5';
+
     function index(){
         $this->requirePerm('view');
         $data = [];
@@ -25,10 +28,19 @@ class AdminMenuController extends AdminController
 
     public function save()
     {
-        $this->requirePerm('edit');
+        $this->requireSuperAdmin();
         $catalog = Request::post('admin_menu',[]);
+        $allowed = ['title', 'pid', 'path', 'level', 'icon', 'link_to', 'link_target', 'link_type',
+            'active_rule', 'show_position', 'sort_order', 'i18n_key', 'updated_at'];
         foreach ($catalog as $id=>$row){
-            DB::update('admin_menu',$row,['id'=>$id]);
+            if (!is_array($row)) {
+                continue;
+            }
+            $data = array_intersect_key($row, array_flip($allowed));
+            if (empty($data)) {
+                continue;
+            }
+            DB::update('admin_menu', $data, ['id' => (int)$id]);
         }
         // 菜单变动 → 失效 active_rule 映射缓存（guard 路由鉴权依赖）
         RBAC::invalidateMenuRules();
@@ -37,7 +49,7 @@ class AdminMenuController extends AdminController
 
     public function saveAdminMenu(){
         if(Request::isPost()){
-            $this->requirePerm('edit');
+            $this->requireSuperAdmin();
             $data = Request::post('zap_data',[]);
             $menu_id = intval(Request::post('menu_id'));
             $data['icon'] = $data['icon'] ?? 'fa fa-circle-notch';
@@ -91,7 +103,7 @@ class AdminMenuController extends AdminController
 
     public function remove()
     {
-        $this->requirePerm('delete');
+        $this->requireSuperAdmin();
         $catalog = Request::post('admin_menu',[]);
         $menu = AdminMenu::instance();
         foreach ($catalog as $id=>$row){

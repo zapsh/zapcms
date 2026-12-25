@@ -28,6 +28,7 @@ class QueueWorker extends Command
     {
         $queue   = (string) $input->getOption('queue', 'default');
         $tries   = (int) $input->getOption('tries', 3);
+        $triesExplicit = $input->hasOption('tries');
         $timeout = (int) $input->getOption('timeout', 60);   // 单任务预留超时（秒），回收卡死任务
         $sleep   = (int) $input->getOption('sleep', 3);
         $maxJobs = (int) $input->getOption('max-jobs', 0);
@@ -64,7 +65,8 @@ class QueueWorker extends Command
             /** @var Job $instance */
             $instance = new $command();
             $instance->data = (array) ($job['data'] ?? []);
-            $maxTries      = (int) ($instance->tries ?? $tries);
+            // 未显式传 --tries 时才尊重任务类自身的 $tries
+            $maxTries      = $triesExplicit ? $tries : (int) ($instance->tries ?? $tries);
 
             try {
                 $instance->handle();

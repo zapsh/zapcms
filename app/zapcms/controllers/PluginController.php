@@ -17,6 +17,8 @@ use zap\view\View;
  */
 class PluginController extends AdminController
 {
+    protected string $permKey = 'admin_menu_9';
+
     protected ZapPackageManager $pm;
     protected ZapUpdate $updater;
 
@@ -32,6 +34,7 @@ class PluginController extends AdminController
      */
     public function index()
     {
+        $this->requirePerm('view');
         $extensions = $this->buildExtensions();
 
         view('plugin.index', [
@@ -114,6 +117,7 @@ class PluginController extends AdminController
      */
     public function market()
     {
+        $this->requirePerm('view');
         $page     = (int)(req()->get('page', 1));
         $search   = trim(req()->get('search', ''));
         $category = trim(req()->get('category', ''));
@@ -165,6 +169,7 @@ class PluginController extends AdminController
      */
     public function install()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '无效请求']);
         }
@@ -191,6 +196,7 @@ class PluginController extends AdminController
      */
     public function uploadInstall()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '无效请求']);
         }
@@ -342,6 +348,7 @@ class PluginController extends AdminController
      */
     public function uninstall()
     {
+        $this->requirePerm('delete');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '无效请求']);
         }
@@ -376,6 +383,7 @@ class PluginController extends AdminController
      */
     public function update()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '无效请求']);
         }
@@ -406,6 +414,7 @@ class PluginController extends AdminController
      */
     public function toggleStatus()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '无效请求']);
         }
@@ -512,6 +521,7 @@ class PluginController extends AdminController
      */
     public function settings()
     {
+        $this->requirePerm('view');
         $name = trim((string)req()->get('plugin', ''));
         if ($name === '') {
             $this->showAdminError('未指定插件');

@@ -62,12 +62,16 @@ class LoginThrottle
             'last_at'     => $now,
         ];
 
-        if ($row) {
-            DB::table('admin_login_attempts')
-                ->where('attempt_key', $key)
-                ->update($data);
-        } else {
-            DB::table('admin_login_attempts')->insert($data);
+        try {
+            if ($row) {
+                DB::table('admin_login_attempts')
+                    ->where('attempt_key', $key)
+                    ->update($data);
+            } else {
+                DB::table('admin_login_attempts')->insert($data);
+            }
+        } catch (\Throwable $e) {
+            error_log('[LoginThrottle] 记录失败: ' . $e->getMessage());
         }
 
         $locked     = $attempts >= self::MAX_ATTEMPTS;
@@ -103,9 +107,15 @@ class LoginThrottle
 
     protected static function row(string $key): ?array
     {
-        $row = DB::table('admin_login_attempts')
-            ->where('attempt_key', $key)
-            ->fetch(FETCH_ASSOC);
-        return $row ?: null;
+        try {
+            $row = DB::table('admin_login_attempts')
+                ->where('attempt_key', $key)
+                ->fetch(FETCH_ASSOC);
+            return $row ?: null;
+        } catch (\Throwable $e) {
+            // 限流表缺失或不可用时降级为不限流，避免登录页整体 500
+            error_log('[LoginThrottle] 查询失败: ' . $e->getMessage());
+            return null;
+        }
     }
 }

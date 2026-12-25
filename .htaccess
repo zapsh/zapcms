@@ -8,6 +8,9 @@ RewriteRule ^(composer\.(json|lock)|Dockerfile|console|README\.md|LICENSE|CHANGE
 # 禁止通过 Web 直接执行 mods 下的 PHP（mod 含 boot_frontend.php 等，仅应由框架在启动时 include）
 RewriteRule ^mods/.*\.php$ - [R=403,L]
 
+# 禁止解析上传目录中的 PHP 脚本（与 README 的 Nginx 规则保持一致）
+RewriteRule ^storage/.*\.php$ - [R=403,L]
+
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 

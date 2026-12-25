@@ -20,6 +20,7 @@ return [
     // 控制台
     'dashboard'          => '控制台',
     'hello'              => '你好，{name}',
+    'welcome_subtitle'   => '欢迎回来！在这里快速掌握站点内容与运行概况。',
     'customize'          => '自定义首页',
     'empty_dashboard'    => '当前没有显示任何组件，点击右上角「自定义首页」添加。',
     'customize_title'    => '自定义控制台',

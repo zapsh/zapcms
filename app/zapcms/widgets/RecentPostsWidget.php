@@ -50,8 +50,8 @@ class RecentPostsWidget extends Widget
         $nodeType = trim((string) $this->config('node_type', ''));
         $query = Node::createQuery()
             ->select('id', 'title', 'slug', 'node_type', 'add_time', 'pub_time')
-            ->where('status', 1)
-            ->orderBy('id DESC')
+            ->where('status', 'publish')
+            ->orderBy('pub_time DESC')
             ->limit($limit);
         if ($nodeType !== '') {
             $query->where('node_type', $nodeType);

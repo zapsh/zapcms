@@ -206,15 +206,26 @@ class Startup
                 $this->router->trigger404();
             }
         } catch (ViewNotFoundException $e) {
-            echo $e->getMessage();
-        } catch (\Error $e) {
-            echo $e->getMessage();
+            echo config('config.debug') ? $e->getMessage() : '页面不存在';
         } catch (\Throwable $e) {
             http_response_code(500);
-            if(req()->isAjax()){
-                response(['code' => 1, 'error' => $e->getMessage()])->withJson();
+            \zap\Log::error(sprintf(
+                'Uncaught %s: %s in %s:%d',
+                get_class($e),
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine()
+            ));
+            if (config('config.debug')) {
+                if (req()->isAjax()) {
+                    response(['code' => 1, 'error' => $e->getMessage()])->withJson();
+                } else {
+                    echo '[' . get_class($e) . '] ' . $e->getMessage();
+                }
+            } elseif (req()->isAjax()) {
+                response(['code' => 1, 'error' => '服务器内部错误'])->withJson();
             } else {
-                echo '[' . get_class($e) . '] ' . $e->getMessage();
+                echo '服务器内部错误';
             }
         }
     }

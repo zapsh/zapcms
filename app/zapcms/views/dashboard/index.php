@@ -6,19 +6,36 @@ $page_title = __('admin.dashboard');
 !IS_AJAX && $this->layout('layouts/common');
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <span class="text-muted small"><?php echo e(__('admin.hello', ['name' => \zapcms\services\Auth::user('full_name', '')])); ?></span>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-dashboard-customize"
-            data-bs-toggle="modal" data-bs-target="#dashboardCustomizeModal">
-        <i class="fa fa-table-columns me-1"></i><?php echo __('admin.customize'); ?>
-    </button>
+<?php $userName = \zapcms\services\Auth::user('full_name', '') ?: \zapcms\services\Auth::user('username', ''); ?>
+<div class="dashboard-hero mb-4">
+    <div class="dashboard-hero-info">
+        <div class="dashboard-hero-avatar">
+            <i class="fa fa-user"></i>
+        </div>
+        <div>
+            <h2 class="dashboard-hero-title"><?php echo e(__('admin.hello', ['name' => $userName])); ?></h2>
+            <p class="dashboard-hero-subtitle mb-0">
+                <?php echo e(__('admin.welcome_subtitle')); ?>
+                <span class="dashboard-hero-date ms-2"><i class="fa fa-calendar-day me-1"></i><?php echo e(date('Y/m/d')); ?></span>
+            </p>
+        </div>
+    </div>
+    <div class="dashboard-hero-actions">
+        <a href="<?php echo base_url('/'); ?>" target="_blank" class="btn btn-sm dashboard-btn-ghost rounded-pill">
+            <i class="fa fa-arrow-up-right-from-square me-1"></i><?php echo __('admin.visit_site'); ?>
+        </a>
+        <button type="button" class="btn btn-sm btn-primary rounded-pill shadow-sm px-3" id="btn-dashboard-customize"
+                data-bs-toggle="modal" data-bs-target="#dashboardCustomizeModal">
+            <i class="fa fa-table-columns me-1"></i><?php echo __('admin.customize'); ?>
+        </button>
+    </div>
 </div>
 
 <?php echo $before_html; ?>
 
 <div class="row" id="dashboardWidgets">
     <?php foreach ($active as $widget): ?>
-        <div class="<?php echo e($widget['col']); ?>" data-widget="<?php echo e($widget['id']); ?>">
+        <div class="widget-slot <?php echo e($widget['col']); ?>" data-widget="<?php echo e($widget['id']); ?>">
             <?php echo Dashboard::renderWidget($widget, $admin_id); ?>
         </div>
     <?php endforeach; ?>

@@ -29,8 +29,8 @@ class ZapUpdate
     /** 是否校验镜像 HTTPS 证书 */
     public const VERIFY_SSL = true;
 
-    /** PHP 缺少 CA 根证书导致校验失败时，是否降级为不校验重试 */
-    public const INSECURE_FALLBACK = true;
+    /** PHP 缺少 CA 根证书导致校验失败时，是否降级为不校验重试（默认关闭，避免 MITM 投毒更新包） */
+    public const INSECURE_FALLBACK = false;
 
     protected ZapPackageManager $pm;
 
@@ -43,7 +43,7 @@ class ZapUpdate
 
         $this->pm->setTimeout(self::TIMEOUT);
         $this->pm->setSslVerify(self::VERIFY_SSL);
-        $this->pm->setInsecureFallback(self::INSECURE_FALLBACK);
+        $this->pm->setInsecureFallback((bool) config('security.update_insecure_fallback', self::INSECURE_FALLBACK));
 
         $this->manifestCacheFile = APP_ROOT . '/var/cache/update_manifest.json';
     }

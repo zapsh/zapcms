@@ -47,7 +47,8 @@ class AdminController extends Controller
      */
     protected function requirePerm(string $extra, string $extraTitle = ''): void
     {
-        if ($this->permKey === '' || app()->rbac->check($this->permKey, $extra)) {
+        if (app()->rbac->isSuperAdmin()
+            || ($this->permKey !== '' && app()->rbac->check($this->permKey, $extra))) {
             return;
         }
         AdminLog::warning(
@@ -59,6 +60,22 @@ class AdminController extends Controller
                 static::class,
                 $extra
             )
+        );
+        RBAC::denyResponse();
+    }
+
+    /**
+     * 仅允许超级管理员执行的操作（如修改 RBAC 规则本身）。
+     */
+    protected function requireSuperAdmin(): void
+    {
+        if (app()->rbac->isSuperAdmin()) {
+            return;
+        }
+        AdminLog::warning(
+            AdminLog::CATEGORY_SECURITY,
+            '越权操作被拦截',
+            sprintf('非超管尝试执行高权限操作「%s」', static::class)
         );
         RBAC::denyResponse();
     }

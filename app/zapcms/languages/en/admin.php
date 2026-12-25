@@ -20,6 +20,7 @@ return [
     // Dashboard
     'dashboard'          => 'Dashboard',
     'hello'              => 'Hello, {name}',
+    'welcome_subtitle'   => 'Welcome back! Here is a quick overview of your content and site status.',
     'customize'          => 'Customize dashboard',
     'empty_dashboard'    => 'No widgets are displayed. Click "Customize dashboard" in the top-right to add some.',
     'customize_title'    => 'Customize dashboard',

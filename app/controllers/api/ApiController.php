@@ -72,7 +72,7 @@ abstract class ApiController extends Controller
     }
 
     /** 取请求参数（POST 含 JSON body，GET 取 query string） */
-    protected function input(string $key = null, $default = null)
+    protected function input(?string $key = null, $default = null)
     {
         $data = $this->request()->isPost()
             ? $this->request()->all()

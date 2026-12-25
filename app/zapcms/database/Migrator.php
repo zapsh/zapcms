@@ -127,9 +127,12 @@ class Migrator
 
         foreach ($this->pending() as $name => $file) {
             try {
-                $migration = $this->resolve($file);
-                $migration->up();
-                $this->record($name, $batch);
+                // 单条迁移包裹在事务中，失败时回滚该条（MySQL DDL 会隐式提交，仍以记录状态为准）
+                DB::transaction(function () use ($file, $name, $batch) {
+                    $migration = $this->resolve($file);
+                    $migration->up();
+                    $this->record($name, $batch);
+                });
 
                 $ran[] = $name;
 
@@ -148,6 +151,57 @@ class Migrator
         }
 
         return ['ran' => $ran, 'error' => $error, 'batch' => $batch];
+    }
+
+    /**
+     * 回滚最后一批（或指定批次）迁移，按执行相反顺序调用 down()。
+     *
+     * @return array{rolled: string[], error: string|null}
+     */
+    public function rollback(?int $batch = null, ?callable $log = null): array
+    {
+        $this->ensureRepository();
+
+        $rows = DB::table(self::TABLE)->orderBy('batch desc')->orderBy('id desc')->get();
+        if ($batch === null) {
+            $batch = (int) ($rows[0]['batch'] ?? 0);
+        }
+
+        $files  = $this->files();
+        $rolled = [];
+        $error  = null;
+
+        foreach ($rows as $row) {
+            if ((int) ($row['batch'] ?? 0) !== $batch) {
+                continue;
+            }
+            $name = (string) ($row['migration'] ?? '');
+            if (!isset($files[$name])) {
+                $error = $name . ': 迁移文件不存在，无法回滚';
+                if ($log !== null) {
+                    $log("[FAIL] {$error}");
+                }
+                break;
+            }
+            try {
+                DB::transaction(function () use ($files, $name) {
+                    $this->resolve($files[$name])->down();
+                    DB::table(self::TABLE)->where('migration', $name)->delete();
+                });
+                $rolled[] = $name;
+                if ($log !== null) {
+                    $log("[ROLLBACK] {$name}");
+                }
+            } catch (\Throwable $e) {
+                $error = $name . ': ' . $e->getMessage();
+                if ($log !== null) {
+                    $log("[FAIL] {$error}");
+                }
+                break;
+            }
+        }
+
+        return ['rolled' => $rolled, 'error' => $error];
     }
 
     /**

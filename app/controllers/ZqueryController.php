@@ -35,7 +35,7 @@ class ZqueryController extends Controller
      *   orderby         string        排序字段 (date|title|hits|sort_order|rand)
      *   order           string        ASC|DESC (默认DESC)
      *   s               string        搜索关键词（标题/内容/摘要）
-     *   status          string        状态 (默认publish)
+     *   status          忽略（公开接口固定只返回 publish 状态）
      *   include         int[]         只要这些ID
      *   exclude         int[]         排除这些ID
      *   slug            string        按slug精确查
@@ -87,6 +87,10 @@ class ZqueryController extends Controller
                 }
             }
         }
+
+        // 公开接口强制仅查询已发布内容，禁止通过 status/status__in 读取草稿或私有节点
+        $params['status'] = 'publish';
+        unset($params['status__in']);
 
         // 执行查询
         $query = new ZQuery($params);

@@ -16,6 +16,7 @@ use zapcms\database\Migrator;
  * php console zapcms:Migrate        执行未执行的迁移
  * php console zapcms:Migrate -s     查看迁移状态
  * php console zapcms:Migrate -m     把当前所有迁移标记为已执行（不执行）
+ * php console zapcms:Migrate -r     回滚最后一批迁移（--batch=N 指定批次）
  */
 class Migrate extends Command
 {
@@ -31,6 +32,20 @@ class Migrate extends Command
             $count = $migrator->markAllAsRun();
             $this->out->writeln("已标记 {$count} 个迁移为已执行");
 
+            return self::SUCCESS;
+        }
+
+        if (self::flag($input, ['r', 'rollback'])) {
+            $batchOpt = $input->getOption('batch');
+            $batch = ($batchOpt !== null && $batchOpt !== false && $batchOpt !== '') ? (int) $batchOpt : null;
+            $result = $migrator->rollback($batch, function (string $line) {
+                $this->out->writeln($line);
+            });
+            $this->out->writeln(sprintf('回滚完成：%d 个迁移', count($result['rolled'])));
+            if ($result['error'] !== null) {
+                $this->out->writeln("<error>回滚失败：{$result['error']}</error>");
+                return self::FAILURE;
+            }
             return self::SUCCESS;
         }
 
@@ -102,6 +117,7 @@ class Migrate extends Command
         $this->out->writeln('Help:');
         $this->out->writeln("-s\t查看迁移状态");
         $this->out->writeln("-m\t把当前所有迁移标记为已执行（不执行，安装后使用）");
+        $this->out->writeln("-r\t回滚最后一批迁移（--batch=N 指定批次）");
 
         return self::SUCCESS;
     }

@@ -59,6 +59,8 @@ class RedisQueue implements QueueDriverInterface
 
     public function push(array $payload, int $delay, string $queue)
     {
+        // 加入唯一 id，避免相同载荷在有序集合中被去重合并
+        $payload['id'] ??= bin2hex(random_bytes(8));
         $this->redis->zAdd($this->key($queue), time() + $delay, json_encode($payload, JSON_UNESCAPED_UNICODE));
 
         return 1;
@@ -79,7 +81,8 @@ class RedisQueue implements QueueDriverInterface
         $payload = json_decode($members[0], true) ?: [];
 
         return [
-            'id'       => null,
+            'id'       => $payload['id'] ?? null,
+            'queue'    => $queue,
             'command'  => $payload['command'] ?? '',
             'data'     => $payload['data'] ?? [],
             'attempts' => (int) ($payload['attempts'] ?? 0),

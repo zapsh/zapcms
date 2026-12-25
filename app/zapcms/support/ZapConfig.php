@@ -33,7 +33,7 @@ class ZapConfig
             $dbpath = config('db.dbpath');
             $conf = str_replace(
                 ["'{$sentinel}'", "\"{$sentinel}\""],
-                'sprintf("sqlite:%s", var_path("' . $dbpath . '"))',
+                'sprintf("sqlite:%s", var_path(' . var_export((string) $dbpath, true) . '))',
                 $conf
             );
         }

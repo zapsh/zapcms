@@ -2,18 +2,18 @@
 
 轻量级 PHP 内容管理系统
 
-- 当前版本：`2.0.5`
+- 当前版本：`2.0.7`
 - 许可协议：[MIT](LICENSE)
 
 ## 特性
 
-- **数据库**：MySQL 8+ 与 SQLite3 、支持PostgreSQL
+- **数据库**：MySQL 8+ 与 SQLite3（PostgreSQL 尚未在 CMS 安装/建表/备份层适配）
 - **主题机制**：`themes/` 下每个目录即一个完整主题（支持PHP 、 Twig 模版）
 - **模块扩展**：`mods/` 存放可插拔模块，支持独立路由、自动加载与后台入口
 - **一键安装**：Web 安装向导或命令行 `zapcms:Install` 两种方式
 - **多语言**：内置语言包与可配置的默认语言 / 回退语言
-- **后台工具链**：代码编辑器、媒体上传、队列、数据库备份、AI 能力、API Token 签发
-- **静态分析**：PHPStan 配置与基线已就绪
+- **后台工具链**：代码编辑器、媒体上传、队列、数据库备份、AI 客户端类库（尚未接入后台界面）、API Token 签发（当前仅示范端点）
+- **静态分析**：PHPStan level 3 配置已就绪（尚无自动化测试套件）
 
 ## 环境要求
 
@@ -90,7 +90,7 @@ php console <command> [options]
 | 命令 | 说明 |
 |---|---|
 | `zapcms:Install` | 一键安装：写入配置、建表、导入基础数据 |
-| `zapcms:Migrate` | 执行数据库迁移；`-s` 查看状态，`-m` 标记全部为已执行 |
+| `zapcms:Migrate` | 执行数据库迁移；`-s` 查看状态，`-m` 标记全部为已执行，`-r` 回滚最后一批（`--batch=N` 指定批次） |
 | `zapcms:CreateSchema` | 创建数据表结构 |
 | `zapcms:DropTable` | 删除数据表 |
 | `zapcms:UpdateBaseData` | 更新基础数据 |
@@ -136,7 +136,7 @@ location ~* (composer\.(json|lock)|Dockerfile|console|README\.md|LICENSE|CHANGEL
 
 ## Docker
 
-`Dockerfile` 基于 Alpine 3.18 打包 PHP 8.2-FPM + Nginx，`vendor/` 随源码复制（因为 `composer install` 无法解析本地 `path` 依赖）。
+`Dockerfile` 基于 Alpine 3.18 打包 PHP 8.2-FPM + Nginx，`vendor/` 随源码复制（因为 `composer install` 无法解析本地 `path` 依赖）。若本地 `vendor/zapsh/zap-php-framework` 是指向宿主机绝对路径的符号链接，构建前需将其替换为真实框架目录，否则容器内自动加载会失效。
 
 ```bash
 docker build -t zapcms .

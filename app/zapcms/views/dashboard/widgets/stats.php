@@ -1,29 +1,44 @@
 <?php
 use zapcms\services\NodeType;
 
-$box_colors = ['text-bg-primary', 'text-bg-success', 'text-bg-warning', 'text-bg-info', 'text-bg-danger', 'text-bg-secondary'];
-$box_icons  = ['fa fa-file-alt', 'fa fa-th', 'fa fa-camera', 'fa fa-layer-group', 'fa fa-images', 'fa fa-folder'];
-$color_idx  = 0;
-$icon_idx   = 0;
+$palettes = [
+    ['rgb' => '37, 99, 235',  'icon' => 'fa-file-alt'],
+    ['rgb' => '5, 150, 105',  'icon' => 'fa-box'],
+    ['rgb' => '217, 119, 6',  'icon' => 'fa-circle-question'],
+    ['rgb' => '8, 145, 178',  'icon' => 'fa-file-lines'],
+    ['rgb' => '225, 29, 72',  'icon' => 'fa-download'],
+    ['rgb' => '124, 58, 237', 'icon' => 'fa-layer-group'],
+];
+$typeIcons = [
+    'article'  => 'fa-newspaper',
+    'product'  => 'fa-bag-shopping',
+    'faq'      => 'fa-circle-question',
+    'page'     => 'fa-file-lines',
+    'download' => 'fa-cloud-arrow-down',
+];
+$idx = 0;
 ?>
-<div class="row">
+<div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-xl-5 g-3 mb-1">
     <?php foreach ($node_types_statistics as $type => $count):
-        $color = $box_colors[$color_idx % count($box_colors)];
-        $icon  = $box_icons[$icon_idx % count($box_icons)];
-        $title = NodeType::getTitle($type);
-        $color_idx++;
-        $icon_idx++;
+        $palette = $palettes[$idx % count($palettes)];
+        $icon    = $typeIcons[$type] ?? $palette['icon'];
+        $title   = NodeType::getTitle($type);
+        $idx++;
     ?>
-    <div class="col-lg-3 col-6">
-        <div class="small-box <?php echo e($color); ?>">
-            <div class="inner">
-                <h3><?php echo e($count); ?></h3>
-                <p><?php echo e($title); ?></p>
+    <div class="col">
+        <div class="dash-stat-card" style="--stat-rgb: <?php echo e($palette['rgb']); ?>;">
+            <div class="dash-stat-inner">
+                <div class="dash-stat-icon">
+                    <i class="fa <?php echo e($icon); ?>"></i>
+                </div>
+                <div class="dash-stat-meta">
+                    <div class="dash-stat-value"><?php echo e(number_format((int)$count)); ?></div>
+                    <div class="dash-stat-label"><?php echo e($title); ?></div>
+                </div>
             </div>
-            <i class="<?php echo e($icon); ?> small-box-icon fs-1"></i>
-            <a href="<?php echo url_action("Node@{$type}"); ?>"
-               class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
-                <?php echo e(__('admin.manage', ['title' => $title])); ?> <i class="fa fa-chevron-right"></i>
+            <a href="<?php echo url_action("Node@{$type}"); ?>" class="dash-stat-link stretched-link">
+                <span><?php echo e(__('admin.manage', ['title' => $title])); ?></span>
+                <i class="fa fa-arrow-right"></i>
             </a>
         </div>
     </div>

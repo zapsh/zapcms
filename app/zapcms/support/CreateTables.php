@@ -167,11 +167,11 @@ class CreateTables
             $table->integer('id')->autoIncrement();
             $table->varchar('path',255);
             $table->varchar('name',255)->nullable();
-            $table->varchar('ext',255)->nullable();
-            $table->varchar('mime',255)->nullable();
+            $table->varchar('ext',50)->nullable();
+            $table->varchar('mime',100)->nullable();
             $table->integer('size')->default('0');
-            $table->varchar('driver',255)->default('local');
-            $table->varchar('url',255)->nullable();
+            $table->varchar('driver',20)->default('local');
+            $table->varchar('url',500)->nullable();
             $table->integer('synced')->default('1');
             $table->integer('uid')->default('0');
             $table->integer('created_at');
@@ -180,6 +180,7 @@ class CreateTables
             $table->addPrimaryKey('id');
             $table->addIndex('idx_path',['path']);
             $table->addIndex('idx_created_at',['created_at']);
+            $table->addIndex('idx_uid',['uid']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
@@ -188,16 +189,16 @@ class CreateTables
         Schema::create('jobs',function(TableSchema $table){
             $table->integer('id')->autoIncrement();
             $table->varchar('queue',255)->default('default');
-            $table->varchar('payload',255)->nullable();
+            $table->text('payload');
             $table->integer('attempts')->default('0');
             $table->integer('reserved_at')->default('0');
             $table->integer('available_at')->default('0');
-            $table->varchar('status',255)->default('pending');
+            $table->varchar('status',20)->default('pending');
             $table->integer('created_at');
             $table->integer('updated_at');
 
             $table->addPrimaryKey('id');
-            $table->addIndex('idx_queue_status_available_at',['queue', 'status', 'available_at']);
+            $table->addIndex('idx_queue',['queue', 'status', 'available_at']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
@@ -263,7 +264,7 @@ class CreateTables
         Schema::dropIfExists('migrations');
         Schema::create('migrations',function(TableSchema $table){
             $table->integer('id')->autoIncrement();
-            $table->varchar('migration',255);
+            $table->varchar('migration',191);
             $table->integer('batch')->default('1');
             $table->integer('executed_at')->default('0');
 
