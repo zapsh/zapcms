@@ -162,8 +162,8 @@ class LinkManager
             if ((string)($it['status'] ?? 1) !== '1') {
                 continue;
             }
-            $start = (int)($it['start_time'] ?? 0);
-            $end   = (int)($it['end_time'] ?? 0);
+            $start = self::toTimestamp($it['start_time'] ?? 0);
+            $end   = self::toTimestamp($it['end_time'] ?? 0);
             if ($start > 0 && $start > $now) {
                 continue;
             }
@@ -179,6 +179,24 @@ class LinkManager
             ];
         }
         return $out;
+    }
+
+    public static function toTimestamp($value): int
+    {
+        if ($value === null || $value === '') {
+            return 0;
+        }
+        if (is_numeric($value)) {
+            return (int)$value;
+        }
+        $ts = strtotime((string)$value);
+        return $ts !== false ? $ts : 0;
+    }
+
+    public static function normalizeTime($value): string
+    {
+        $ts = self::toTimestamp($value);
+        return $ts > 0 ? date('Y-m-d H:i:s', $ts) : '';
     }
 
     /** 保存某分组的全部条目（先清后写） */

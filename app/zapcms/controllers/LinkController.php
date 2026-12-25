@@ -128,8 +128,8 @@ class LinkController extends AdminController
                     'desc'       => trim((string)($it['desc'] ?? '')),
                     'status'     => !empty($it['status']) ? '1' : '0',
                     'sort'       => $i++,
-                    'start_time' => trim((string)($it['start_time'] ?? '')),
-                    'end_time'   => trim((string)($it['end_time'] ?? '')),
+                    'start_time' => LinkManager::normalizeTime($it['start_time'] ?? ''),
+                    'end_time'   => LinkManager::normalizeTime($it['end_time'] ?? ''),
                 ];
             }
             $itemsByGroup[$code] = $rows;
