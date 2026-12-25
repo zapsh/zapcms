@@ -4,6 +4,7 @@ namespace zapcms\controllers;
 
 use zapcms\controllers\AdminController;
 use zapcms\support\ZapUpdate;
+use zap\facades\Url;
 use zap\http\Request;
 use zap\http\Response;
 
@@ -34,12 +35,24 @@ class UpdateController extends AdminController
         $systemInfo      = $this->updater->getSystemInfo();
         $filePermissions = $this->updater->checkFilePermissions();
 
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
+        $canUpdate = $super || $rbac->check('admin_menu_10', 'update');
+
         view('update.index', [
             'update_info'         => $updateInfo,
             'plugin_updates'      => $pluginUpdates,
             'update_history'      => $updateHistory,
             'system_info'         => $systemInfo,
             'file_permissions_ok' => $filePermissions,
+            'can_update'          => $canUpdate,
+            'can_update_plugins'  => $super || ($canUpdate && $rbac->check('admin_menu_9', 'edit')),
+            'page_title'          => '系统更新',
+            'page_subtitle'       => '检查核心与插件版本更新，支持在线升级和离线包上传',
+            'breadcrumbs'         => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
+                ['title' => '系统更新'],
+            ],
         ]);
     }
 

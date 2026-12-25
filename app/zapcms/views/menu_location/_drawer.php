@@ -24,7 +24,7 @@ use zap\facades\Url;
 <div class="offcanvas offcanvas-end" tabindex="-1" id="menuLocationDrawer" aria-labelledby="menuLocationDrawerLabel" style="width: min(1040px, 96vw);">
     <div class="offcanvas-header bg-body-tertiary border-bottom py-2">
         <h6 class="offcanvas-title mb-0" id="menuLocationDrawerLabel">
-            <i class="fa fa-bars me-1 text-success"></i>菜单位置
+            <i class="fa fa-bars me-2 text-primary"></i>菜单位置
         </h6>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="关闭"></button>
     </div>

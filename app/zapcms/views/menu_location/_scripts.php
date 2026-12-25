@@ -9,6 +9,10 @@
  */
 use zap\facades\Url;
 ?>
+<style>
+#menuLocationModal .modal-content { border: 0; border-radius: 1rem; }
+#menuLocationModal .modal-footer .btn { border-radius: 999px !important; padding-left: .95rem !important; padding-right: .95rem !important; }
+</style>
 <script>
     function escapeHtml(str) {
         if (str === null || str === undefined) return '';
@@ -93,11 +97,15 @@ use zap\facades\Url;
         $('#mlmRes_catalog .mlm-chk').prop('checked', $(el).prop('checked'));
     }
 
-    // 构建器加载完成后初始化目录树与单页列表
-    $(function () {
+    // 构建器加载完成后初始化目录树与单页列表（统一入口，避免初始加载重复请求）
+    function mlInitPanels(){
         if ($('#mlmRes_catalog').length) { mlmLoadCatalogTree(); }
-        if ($('#mlmRes_page').length) { mlmSearch('page'); }
-    });
+        if ($('#mlmRes_page').length && $('#mlmRes_page').find('.mlm-chk, .list-group-item').length === 0) {
+            mlmSearch('page');
+        }
+    }
+
+    $(function () { mlInitPanels(); });
 
     // ───────────────────── 位置 CRUD（抽屉 / 管理位置 tab 共用） ─────────────────────
     function mlAddOrEdit(id){
@@ -107,38 +115,43 @@ use zap\facades\Url;
             id:'menuLocationModal',
             title: id ? '编辑位置' : '添加位置',
             url: url,
-            size:'modal-md',
-            buttons:[{close:true,title:'取消'},{title:'保存',class:'btn-success'}],
+            dialog_class:'modal-dialog-centered modal-dialog-scrollable',
+            header_class:'border-bottom-0 pt-4 pb-0 px-4',
+            body_class:'px-4 pt-2 pb-3',
+            buttons:[{close:true,title:'取消',class:'btn-outline-secondary'},{title:'保存',class:'btn-primary'}],
             btn2:function(){ mlSave(m); }
         }, true);
         m.show();
     }
 
     function mlSave(m){
-        var $btn = $('#menuLocationModal .btn-success');
+        var $btn = $('#menuLocationModal .modal-footer [data-index="2"]');
         if(!$.trim($('#menuLocationForm [name="title"]').val())){
             Swal.fire({icon:'warning',title:'请填写位置名称'});
+            return;
+        }
+        if(!$.trim($('#menuLocationForm [name="key"]').val())){
+            Swal.fire({icon:'warning',title:'请填写位置标识'});
             return;
         }
         $btn.prop('disabled', true).text('保存中...');
         $.ajax({
             url:'<?php echo Url::action("MenuLocation@save"); ?>',
             method:'post',
-            data:$('#menuLocationForm').serialize(),
-            success:function (data){
-                $btn.prop('disabled', false).text('保存');
-                if(data.code !== 0){
-                    Swal.fire({icon:'error',title:'保存失败',text:data.msg});
-                    return;
-                }
-                ZapToast.alert(data.msg,{bgColor:bgSuccess,position:Toast_Pos_Center,delay:1200,callback:function(){
-                    mlReloadLocations(); m.hide();
-                }});
-            },
-            error:function(xhr){
-                $btn.prop('disabled', false).text('保存');
-                Swal.fire({icon:'error',title:'保存失败',text:xhr.statusText});
+            dataType:'json',
+            data:$('#menuLocationForm').serialize()
+        }).done(function (data){
+            if(data.code !== 0){
+                Swal.fire({icon:'error',title:'保存失败',text:data.msg});
+                return;
             }
+            m.hide();
+            ZapToast.alert(data.msg,{bgColor:bgSuccess,position:Toast_Pos_Center});
+            mlReloadLocations();
+        }).fail(function(xhr){
+            Swal.fire({icon:'error',title:'保存失败',text:xhr.statusText || '网络错误'});
+        }).always(function(){
+            $btn.prop('disabled', false).text('保存');
         });
     }
 
@@ -166,11 +179,15 @@ use zap\facades\Url;
     }
 
     function mlReloadLocations(){
-        $.get('<?php echo Url::action("MenuLocation@listFragment"); ?>', function (html){
-            $('#menuLocationDrawerBody').html(html);
-        });
-        // 管理位置 tab（整页）同时刷新
-        if ($('#mlLocationsTable').length) { window.location.reload(); }
+        if ($('#menuLocationDrawerBody').length && $('#menuLocationDrawer').hasClass('show')) {
+            $.get('<?php echo Url::action("MenuLocation@listFragment"); ?>', function (html){
+                $('#menuLocationDrawerBody').html(html);
+            });
+        }
+        if ($('#mlLocationsTable').length) {
+            mlSwitchTab('locations', true);
+            Zap.reload();
+        }
     }
 
     // ───────────────────── 菜单构建器 ─────────────────────
@@ -192,23 +209,26 @@ use zap\facades\Url;
     function mlOpenBuilder(keyOrId){
         $.get(mlBuilderUrl, mlBuilderParams(keyOrId), function (html){
             $('#menuLocationDrawerBody').html(html);
+            mlInitPanels();
         });
     }
 
     // 整页（外观 > 菜单）加载编辑器（注意：$.load 传对象会发 POST，这里必须用 GET）
     function mlLoadEditor(menuId){
         window.__mlMenuId = parseInt(menuId, 10) || 0;
+        $('#mlMenuSelect').val(String(window.__mlMenuId));
         $.get(mlBuilderUrl, {menu_id: window.__mlMenuId}, function (html){
             $('#menuEditor').html(html);
+            mlInitPanels();
         });
     }
 
     function mlBackToList(){
-        // 抽屉：返回位置列表；整页：回到「管理菜单」列表
+        // 抽屉：返回位置列表；整页：回到「菜单列表」标签
         if ($('#menuLocationDrawerBody').length && $('#menuLocationDrawer').hasClass('show')) {
             mlReloadLocations();
-        } else {
-            window.location.href = '<?php echo Url::action("MenuLocation"); ?>';
+        } else if ($('#mlTabList').length) {
+            mlSwitchTab('list');
         }
     }
 
@@ -608,18 +628,27 @@ use zap\facades\Url;
     }
 
     // ───────────────────── 菜单实体管理（外观 > 菜单 整页） ─────────────────────
-    function mlSwitchTab(tab){
+    function mlSwitchTab(tab, silentUrl){
+        if (['edit', 'list', 'locations'].indexOf(tab) === -1) { tab = 'edit'; }
         $('#tabMenuList').toggleClass('d-none', tab !== 'list');
         $('#tabEditMenu').toggleClass('d-none', tab !== 'edit');
         $('#tabLocations').toggleClass('d-none', tab !== 'locations');
+        $('.ml-tab-pill').toggleClass('active', false);
         $('#mlTabList').toggleClass('active', tab === 'list');
         $('#mlTabEdit').toggleClass('active', tab === 'edit');
         $('#mlTabLoc').toggleClass('active', tab === 'locations');
-        // 编辑菜单平铺在卡片外，其余 tab 显示卡片，避免嵌套边框
         $('#mlCardWrap').toggleClass('d-none', tab === 'edit');
+
+        if (!silentUrl && $('#mlTabEdit').length && window.history && history.replaceState) {
+            try {
+                var u = new URL(window.location.href);
+                u.searchParams.set('tab', tab);
+                history.replaceState(null, '', u.toString());
+            } catch (e) {}
+        }
     }
 
-    // 从「管理菜单」列表进入编辑
+    // 从「菜单列表」进入编辑
     function mlEditMenu(id){
         id = parseInt(id, 10) || 0;
         if (id <= 0) { return; }
@@ -631,10 +660,13 @@ use zap\facades\Url;
         Swal.fire({
             title:'创建新菜单',
             input:'text',
-            inputPlaceholder:'菜单名称（如：主导航 / 页脚链接 / 侧边栏菜单）',
+            inputPlaceholder:'菜单名称（如：主导航 / 页脚链接）',
             showCancelButton:true,
             confirmButtonText:'创建',
-            cancelButtonText:'取消'
+            cancelButtonText:'取消',
+            confirmButtonColor:'#0d6efd',
+            cancelButtonColor:'#6c757d',
+            inputValidator:function(v){ return !$.trim(v || '') ? '请填写菜单名称' : undefined; }
         }).then(function (r){
             if(!r.isConfirmed) return;
             var title = (r.value || '').trim();

@@ -37,10 +37,14 @@ class PluginController extends AdminController
         $this->requirePerm('view');
         $extensions = $this->buildExtensions();
 
+        $rbac  = app()->rbac;
+        $super = $rbac->isSuperAdmin();
         view('plugin.index', [
             'extensions'     => $extensions,
+            'can_edit'       => $super || $rbac->check($this->permKey, 'edit'),
+            'can_delete'     => $super || $rbac->check($this->permKey, 'delete'),
             'page_title'       => '插件',
-            'page_subtitle'    => '安装、启用与更新扩展',
+            'page_subtitle'    => '安装、启用与管理站点模块和插件扩展',
             'breadcrumbs'      => [
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
                 ['title' => '插件'],
@@ -134,6 +138,7 @@ class PluginController extends AdminController
             'search'    => $search,
             'category'  => $category,
             'installed' => $installed ?: [],
+            'can_edit'  => app()->rbac->isSuperAdmin() || app()->rbac->check($this->permKey, 'edit'),
             'page_title'       => '插件市场',
             'page_subtitle'    => '发现和安装更多插件扩展',
             'breadcrumbs'      => [
@@ -149,6 +154,7 @@ class PluginController extends AdminController
      */
     public function ajaxMarketList()
     {
+        $this->requirePerm('view');
         $page     = (int)(req()->get('page', 1));
         $search   = trim(req()->get('search', ''));
         $category = trim(req()->get('category', ''));
@@ -455,6 +461,7 @@ class PluginController extends AdminController
      */
     public function checkUpdates()
     {
+        $this->requirePerm('view');
         $updates = $this->updater->checkPluginUpdates();
 
         Response::json([

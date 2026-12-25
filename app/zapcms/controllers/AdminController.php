@@ -65,6 +65,37 @@ class AdminController extends Controller
     }
 
     /**
+     * 指定权限键的子权限布尔检查（用于非本控制器 permKey 的方法或视图按钮显隐）。
+     */
+    protected function checkPermFor(string $permKey, string $extra): bool
+    {
+        return app()->rbac->isSuperAdmin() || app()->rbac->check($permKey, $extra);
+    }
+
+    /**
+     * 指定权限键的子权限强制校验（同一控制器内不同子菜单拥有各自权限键时使用）。
+     */
+    protected function requirePermFor(string $permKey, string $extra, string $extraTitle = ''): void
+    {
+        if ($this->checkPermFor($permKey, $extra)) {
+            return;
+        }
+        AdminLog::warning(
+            AdminLog::CATEGORY_SECURITY,
+            '越权操作被拦截',
+            sprintf(
+                '用户尝试%s「%s::%s」（缺少权限 %s 的子项 %s）',
+                $extraTitle !== '' ? $extraTitle : '操作',
+                static::class,
+                (string) (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2)[1]['function'] ?? ''),
+                $permKey,
+                $extra
+            )
+        );
+        RBAC::denyResponse();
+    }
+
+    /**
      * 仅允许超级管理员执行的操作（如修改 RBAC 规则本身）。
      */
     protected function requireSuperAdmin(): void

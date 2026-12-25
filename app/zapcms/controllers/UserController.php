@@ -63,17 +63,46 @@ class UserController extends AdminController
         // 角色列表（供 Modal 表单使用）
         $roles = DB::table('roles')->orderBy('role_id')->fetchAll();
 
+        $userRoleMap = [];
+        $userIds = array_map('intval', array_column($users, 'id'));
+        if ($userIds !== []) {
+            $ph = implode(',', array_fill(0, count($userIds), '?'));
+            $roleRows = DB::query(
+                "SELECT ar.admin_id, r.role_id, r.name FROM {admin_roles} ar"
+                . " INNER JOIN {roles} r ON r.role_id = ar.role_id"
+                . " WHERE ar.admin_id IN ({$ph}) ORDER BY r.role_id",
+                $userIds
+            )->fetchAll(FETCH_ASSOC);
+            foreach ($roleRows as $roleRow) {
+                $userRoleMap[(int)$roleRow['admin_id']][] = [
+                    'role_id' => (int)$roleRow['role_id'],
+                    'name'    => $roleRow['name'],
+                ];
+            }
+        }
+
+        $isSuper = app()->rbac->isSuperAdmin();
         $data = [
-            'page_title'  => '用户管理',
-            'users'       => $users,
-            'pageHelper'  => $pageHelper,
-            'total'       => $total,
-            'totalAll'    => $totalAll,
-            'activeCount' => $activeCount,
-            'latestUser'  => $latestUser,
-            'keyword'     => $keyword,
-            'status'      => $status,
-            'roles'       => $roles,
+            'page_title'    => '用户管理',
+            'page_subtitle' => '管理后台管理员账号、角色分配与启停状态',
+            'breadcrumbs'   => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
+                ['title' => '用户管理'],
+            ],
+            'users'         => $users,
+            'pageHelper'    => $pageHelper,
+            'total'         => $total,
+            'totalAll'      => $totalAll,
+            'activeCount'   => $activeCount,
+            'latestUser'    => $latestUser,
+            'keyword'       => $keyword,
+            'status'        => $status,
+            'roles'         => $roles,
+            'user_role_map' => $userRoleMap,
+            'can_edit'      => $isSuper || app()->rbac->check('admin_menu_8', 'edit'),
+            'can_delete'    => $isSuper || app()->rbac->check('admin_menu_8', 'delete'),
+            'can_view'      => true,
+            'can_view_sub'  => $isSuper || app()->rbac->check('admin_menu_8', 'view'),
         ];
 
         view('user.index', $data);
@@ -84,6 +113,7 @@ class UserController extends AdminController
      */
     public function form()
     {
+        $this->requirePerm('edit');
         $id         = (int)Request::get('id', 0);
         $user       = [];
         $userRoles  = [];
@@ -91,7 +121,8 @@ class UserController extends AdminController
         if ($id > 0) {
             $user = DB::table('admin')->where('id', $id)->fetch(FETCH_ASSOC);
             if (!$user) {
-                return '用户不存在';
+                echo '<div class="p-4 text-center text-muted"><i class="fa fa-circle-info me-1"></i>用户不存在或已被删除</div>';
+                return;
             }
             // 获取该用户已分配的角色 ID
             $rows = DB::table('admin_roles')->where('admin_id', $id)->fetchAll();
@@ -385,6 +416,11 @@ class UserController extends AdminController
             'user'        => $user,
             'active_tab'  => $tab,
             'page_title'  => '账户设置',
+            'page_subtitle' => '管理个人资料、登录密码、API Token 与操作记录',
+            'breadcrumbs' => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
+                ['title' => '账户设置'],
+            ],
             'logs'        => $logs,
             'log_page'    => $page,
             'log_total_pages' => $totalPages,
@@ -606,6 +642,7 @@ class UserController extends AdminController
      */
     public function roles()
     {
+        $this->requirePerm('view');
         $page    = max(1, (int)Request::get('page', 1));
         $perPage = 20;
 
@@ -623,15 +660,21 @@ class UserController extends AdminController
         // 显式指定分页基准 URL，强制 ?page=N 形式
         $pageHelper->withPath(Url::action('User@roles') . '?' . ($queryParams ? http_build_query($queryParams) . '&' : '') . 'page={page}');
 
+        $isSuper = app()->rbac->isSuperAdmin();
         view('user.roles', [
-            'data'        => $roles,
-            'pageHelper'  => $pageHelper,
-            'page_title'  => '角色管理',
-            'breadcrumbs' => [
-                ['title' => '首页', 'url' => Url::action('Index')],
+            'data'         => $roles,
+            'pageHelper'   => $pageHelper,
+            'total'        => $total,
+            'page_title'   => '角色管理',
+            'breadcrumbs'  => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
                 ['title' => '用户管理', 'url' => Url::action('User@index')],
                 ['title' => '角色管理'],
             ],
+            'can_edit'     => $isSuper || app()->rbac->check('admin_menu_8', 'edit'),
+            'can_delete'   => $isSuper || app()->rbac->check('admin_menu_8', 'delete'),
+            'can_view'     => $isSuper || app()->rbac->check('admin_menu_8', 'view'),
+            'can_view_sub' => $isSuper || app()->rbac->check('admin_menu_8', 'view'),
         ]);
     }
 
@@ -640,6 +683,7 @@ class UserController extends AdminController
      */
     public function formRole()
     {
+        $this->requirePerm('edit');
         $id           = (int)Request::get('id', 0);
         $data         = ['role_id' => 0, 'name' => '', 'description' => ''];
         $rolePermissions = [];
@@ -647,7 +691,8 @@ class UserController extends AdminController
         if ($id > 0) {
             $data = DB::table('roles')->where('role_id', $id)->fetch(FETCH_ASSOC);
             if (!$data) {
-                return '角色不存在';
+                echo '<div class="p-4 text-center text-muted"><i class="fa fa-circle-info me-1"></i>角色不存在或已被删除</div>';
+                return;
             }
             // 已分配的权限 — 按 perm_key 索引
             $rows = DB::table('roles_permissions')->where('role_id', $id)->fetchAll();
@@ -729,13 +774,14 @@ class UserController extends AdminController
      */
     public function saveRole()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
         }
 
         $roleId    = (int)Request::post('role_id', 0);
         $data      = Request::post('data', []);
-        $perms     = Request::post('perms', []);
+        $perms     = array_values(array_unique(array_map('strval', (array)Request::post('perms', []))));
         $extras    = Request::post('extras', []);
 
         $name = trim($data['name'] ?? '');
@@ -815,6 +861,7 @@ class UserController extends AdminController
      */
     public function removeRole()
     {
+        $this->requirePerm('delete');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
         }
@@ -874,6 +921,7 @@ class UserController extends AdminController
      */
     public function permissions()
     {
+        $this->requirePerm('view');
         $tree = Permissions::instance()->getFlatTree();
 
         $pageHelper = new Pagination(1, 999, []);
@@ -881,15 +929,20 @@ class UserController extends AdminController
         // 树形展示通常单页渲染；仍显式指定基准 URL，避免动态属性弃用警告
         $pageHelper->withPath(Url::action('User@permissions') . '?page={page}');
 
+        $isSuper = app()->rbac->isSuperAdmin();
         view('user.permissions', [
-            'data'        => $tree,
-            'pageHelper'  => $pageHelper,
-            'page_title'  => '权限管理',
-            'breadcrumbs' => [
-                ['title' => '首页', 'url' => Url::action('Index')],
+            'data'         => $tree,
+            'pageHelper'   => $pageHelper,
+            'page_title'   => '权限管理',
+            'breadcrumbs'  => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
                 ['title' => '用户管理', 'url' => Url::action('User@index')],
                 ['title' => '权限管理'],
             ],
+            'can_edit'     => $isSuper || app()->rbac->check('admin_menu_8', 'edit'),
+            'can_delete'   => $isSuper || app()->rbac->check('admin_menu_8', 'delete'),
+            'can_view'     => $isSuper || app()->rbac->check('admin_menu_8', 'view'),
+            'can_view_sub' => $isSuper || app()->rbac->check('admin_menu_8', 'view'),
         ]);
     }
 
@@ -898,6 +951,7 @@ class UserController extends AdminController
      */
     public function formPermission()
     {
+        $this->requirePerm('edit');
         $id  = (int)Request::get('id', 0);
         $pid = (int)Request::get('pid', 0);
 
@@ -914,7 +968,8 @@ class UserController extends AdminController
         if ($id > 0) {
             $row = DB::table('permissions')->where('perm_id', $id)->fetch(FETCH_ASSOC);
             if (!$row) {
-                return '权限不存在';
+                echo '<div class="p-4 text-center text-muted"><i class="fa fa-circle-info me-1"></i>权限不存在或已被删除</div>';
+                return;
             }
             $data   = $row;
             $pid    = (int)$data['pid'];
@@ -936,6 +991,7 @@ class UserController extends AdminController
      */
     public function savePermission()
     {
+        $this->requirePerm('edit');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
         }
@@ -1010,6 +1066,7 @@ class UserController extends AdminController
      */
     public function removePermission()
     {
+        $this->requirePerm('delete');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
         }

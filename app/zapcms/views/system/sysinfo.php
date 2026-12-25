@@ -11,11 +11,10 @@
 use zapcms\support\Asset;
 use zap\facades\Url;
 
-!IS_AJAX && $this->layout('layouts/common');
+IS_AJAX !== true && $this->layout('layouts/common');
 
-// 辅助函数
-$success_status = '<span class="badge text-bg-success">Yes</span>';
-$error_status   = '<span class="badge text-bg-danger">No</span>';
+$success_status = '<span class="si-status si-status-ok">Yes</span>';
+$error_status   = '<span class="si-status si-status-no">No</span>';
 
 // 数据库驱动
 try {
@@ -55,217 +54,259 @@ $cacheModules = [
 ];
 ?>
 
-<!--begin::Main Row-->
-<div class="row">
-    <!--begin::服务器基本信息-->
+<style>
+.app-main > .app-content-header { padding: 1rem 1rem .75rem !important; border-bottom: 0 !important; margin-bottom: 0 !important; background: transparent !important; }
+.app-main > .app-content-header h1 { font-weight: 600; font-size: 1.12rem !important; color: var(--bs-emphasis-color); }
+.app-main > .app-content-header .page-subtitle { font-size: .8rem; color: var(--bs-secondary-color); }
+.app-main > .app-content-header .breadcrumb { font-size: .78rem; margin-bottom: 0; }
+.app-main > .app-content-header .breadcrumb a { color: var(--bs-secondary-color); text-decoration: none; }
+.app-main > .app-content-header .breadcrumb a:hover { color: #0d6efd; }
+.app-main > .app-content-header .breadcrumb-item.active { color: var(--bs-secondary-color); }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+
+.si-card {
+    border: 1px solid var(--bs-border-color) !important;
+    border-radius: .85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    background: var(--bs-body-bg);
+}
+.si-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
+}
+.si-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); flex-wrap: wrap; }
+.si-icon-box {
+    width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+}
+.si-count-pill {
+    display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 500; line-height: 1.4;
+    background: rgba(13, 110, 253, .09); color: #0d6efd;
+}
+.si-collapse-btn {
+    width: 28px; height: 28px; padding: 0; border: 0; border-radius: .45rem;
+    background: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
+    display: inline-flex; align-items: center; justify-content: center; font-size: .8rem;
+}
+.si-collapse-btn:hover { background: rgba(13, 110, 253, .08); color: #0d6efd; }
+
+.si-kv {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: .72rem 1.15rem; border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+.si-kv:last-child { border-bottom: 0; }
+.si-kv-label { font-size: .84rem; color: var(--bs-secondary-color); flex-shrink: 0; }
+.si-kv-label i { color: #0d6efd; width: 16px; text-align: center; opacity: .85; }
+.si-kv-value { font-size: .85rem; font-weight: 500; color: var(--bs-body-color); text-align: right; word-break: break-all; }
+
+.si-pill {
+    display: inline-block; padding: .18rem .65rem; border-radius: 999px;
+    font-size: .76rem; font-weight: 500; line-height: 1.4;
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color);
+}
+.si-ext-pill {
+    display: inline-flex; align-items: center; padding: .28rem .75rem; border-radius: 999px;
+    font-size: .78rem; line-height: 1.4;
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color);
+}
+.si-ext-pill i { color: #0d6efd; font-size: .7rem; }
+.si-status {
+    display: inline-flex; align-items: center; gap: .36rem; padding: .18rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 500; line-height: 1.4;
+}
+.si-status::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.si-status-ok { background: rgba(25, 135, 84, .1); color: #198754; }
+.si-status-no { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+.si-status-no-err { background: rgba(220, 53, 69, .1); color: #dc3545; }
+</style>
+
+<div class="row g-3 mb-1">
     <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-server card-header-icon text-primary"></i> 服务器基本信息
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
-                    </button>
+        <div class="card si-card h-100 mb-0">
+            <div class="card-header si-card-head">
+                <div class="si-head-left">
+                    <span class="si-icon-box"><i class="fa fa-server"></i></span>
+                    <span>服务器基本信息</span>
                 </div>
+                <button type="button" class="si-collapse-btn" data-zui-toggle="card-collapse" aria-label="折叠" title="折叠 / 展开">
+                    <i data-zui-icon="expand" class="fa fa-plus"></i>
+                    <i data-zui-icon="collapse" class="fa fa-minus"></i>
+                </button>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-cube me-2 text-primary"></i>ZapCMS</span>
-                        <span class="fw-semibold">v<?php echo ZAP_CMS_VERSION . '-' . ZAP_CMS_RELEASE_DATE; ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-desktop me-2 text-success"></i>主机系统</span>
-                        <span class="fw-semibold"><?php echo php_uname(); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-globe me-2 text-info"></i>访问地址</span>
-                        <span class="fw-semibold"><?php echo e($_SERVER['HTTP_HOST']); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-server me-2 text-secondary"></i>主机名称</span>
-                        <span class="fw-semibold"><?php echo e($_SERVER['SERVER_NAME']); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-network-wired me-2 text-warning"></i>主机地址</span>
-                        <span class="fw-semibold"><?php echo e($_SERVER['SERVER_ADDR']); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-plug me-2 text-danger"></i>主机端口</span>
-                        <span class="fw-semibold"><?php echo e($_SERVER['SERVER_PORT']); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-window-restore me-2 text-primary"></i>WEB 软件</span>
-                        <span class="fw-semibold"><?php echo e($_SERVER['SERVER_SOFTWARE']); ?></span>
-                    </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-cube me-2"></i>ZapCMS</span>
+                    <span class="si-pill">v<?php echo e(ZAP_CMS_VERSION . '-' . ZAP_CMS_RELEASE_DATE); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-desktop me-2"></i>主机系统</span>
+                    <span class="si-kv-value"><?php echo e(php_uname()); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-globe me-2"></i>访问地址</span>
+                    <span class="si-kv-value"><?php echo e($_SERVER['HTTP_HOST'] ?? ''); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-server me-2"></i>主机名称</span>
+                    <span class="si-kv-value"><?php echo e($_SERVER['SERVER_NAME'] ?? ''); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-network-wired me-2"></i>主机地址</span>
+                    <span class="si-kv-value"><?php echo e($_SERVER['SERVER_ADDR'] ?? ''); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-plug me-2"></i>主机端口</span>
+                    <span class="si-kv-value"><?php echo e($_SERVER['SERVER_PORT'] ?? ''); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-window-restore me-2"></i>WEB 软件</span>
+                    <span class="si-kv-value"><?php echo e($_SERVER['SERVER_SOFTWARE'] ?? ''); ?></span>
                 </div>
             </div>
         </div>
     </div>
-    <!--end::服务器基本信息-->
 
-    <!--begin::PHP 环境信息-->
     <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-code card-header-icon text-success"></i> PHP 环境信息
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
-                    </button>
+        <div class="card si-card h-100 mb-0">
+            <div class="card-header si-card-head">
+                <div class="si-head-left">
+                    <span class="si-icon-box"><i class="fa fa-code"></i></span>
+                    <span>PHP 环境信息</span>
                 </div>
+                <button type="button" class="si-collapse-btn" data-zui-toggle="card-collapse" aria-label="折叠" title="折叠 / 展开">
+                    <i data-zui-icon="expand" class="fa fa-plus"></i>
+                    <i data-zui-icon="collapse" class="fa fa-minus"></i>
+                </button>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-code me-2 text-success"></i>PHP 版本</span>
-                        <span class="fw-semibold"><?php echo PHP_VERSION . ' (' . php_sapi_name() . ')'; ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-upload me-2 text-warning"></i>允许上传文件</span>
-                        <span><?php if_else_echo(ini_get('file_uploads'), '<span class="badge text-bg-success">Yes</span>', '<span class="badge text-bg-danger">No</span>'); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-upload me-2 text-info"></i>文件上传限制</span>
-                        <span class="fw-semibold"><?php echo ini_get('upload_max_filesize'); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-paper-plane me-2 text-primary"></i>表单提交限制</span>
-                        <span class="fw-semibold"><?php echo ini_get('post_max_size'); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-copy me-2 text-secondary"></i>最大提交数量</span>
-                        <span class="fw-semibold"><?php echo ini_get('max_file_uploads'); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-microchip me-2 text-danger"></i>分配内存限制</span>
-                        <span class="fw-semibold"><?php echo ini_get('memory_limit'); ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-image me-2 text-info"></i>GD 库支持</span>
-                        <?php if (function_exists('gd_info')): ?>
-                        <?php $gdInfo = gd_info(); ?>
-                        <span class="fw-semibold"><?php echo current($gdInfo); ?></span>
-                        <?php else: ?>
-                        <span class="badge text-bg-danger">不支持</span>
-                        <?php endif; ?>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-sync me-2 text-primary"></i>Curl 支持</span>
-                        <span><?php if_else_echo(function_exists('curl_init'), $success_status, $error_status); ?></span>
-                    </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-code me-2"></i>PHP 版本</span>
+                    <span class="si-pill"><?php echo e(PHP_VERSION . ' (' . php_sapi_name() . ')'); ?></span>
                 </div>
-            </div>
-        </div>
-    </div>
-    <!--end::PHP 环境信息-->
-</div>
-<!--end::Main Row-->
-
-<!--begin::Second Row-->
-<div class="row">
-    <!--begin::数据库信息-->
-    <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-database card-header-icon text-warning"></i> 数据库信息
-                </h3>
-            </div>
-            <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-database me-2 text-warning"></i>数据库驱动</span>
-                        <span class="fw-semibold"><?php echo e($dbDriver); ?></span>
-                    </div>
-                    <?php if (!empty($dbVersion)): ?>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-database me-2 text-success"></i>数据库版本</span>
-                        <span class="fw-semibold">v<?php echo e($dbVersion); ?></span>
-                    </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-upload me-2"></i>允许上传文件</span>
+                    <span><?php if_else_echo(ini_get('file_uploads'), '<span class="si-status si-status-ok">Yes</span>', '<span class="si-status si-status-no">No</span>'); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-upload me-2"></i>文件上传限制</span>
+                    <span class="si-kv-value"><?php echo e(ini_get('upload_max_filesize')); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-paper-plane me-2"></i>表单提交限制</span>
+                    <span class="si-kv-value"><?php echo e(ini_get('post_max_size')); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-copy me-2"></i>最大提交数量</span>
+                    <span class="si-kv-value"><?php echo e(ini_get('max_file_uploads')); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-microchip me-2"></i>分配内存限制</span>
+                    <span class="si-kv-value"><?php echo e(ini_get('memory_limit')); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-image me-2"></i>GD 库支持</span>
+                    <?php if (function_exists('gd_info')): ?>
+                    <?php $gdInfo = gd_info(); ?>
+                    <span class="si-kv-value"><?php echo e(current($gdInfo)); ?></span>
+                    <?php else: ?>
+                    <span class="si-status si-status-no-err">不支持</span>
                     <?php endif; ?>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-shield-alt me-2 text-info"></i>OpenSSL</span>
-                        <span class="fw-semibold"><?php echo defined("OPENSSL_VERSION_TEXT") ? OPENSSL_VERSION_TEXT : '不支持'; ?></span>
-                    </div>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-plug me-2 text-secondary"></i>PDO 驱动</span>
-                        <span class="fw-semibold"><?php echo join(' / ', PDO::getAvailableDrivers()); ?></span>
-                    </div>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-rotate me-2"></i>Curl 支持</span>
+                    <span><?php if_else_echo(function_exists('curl_init'), $success_status, $error_status); ?></span>
                 </div>
             </div>
         </div>
     </div>
-    <!--end::数据库信息-->
 
-    <!--begin::缓存模块支持-->
     <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-bolt card-header-icon text-danger"></i> 缓存模块支持
-                </h3>
+        <div class="card si-card h-100 mb-0">
+            <div class="card-header si-card-head">
+                <div class="si-head-left">
+                    <span class="si-icon-box"><i class="fa fa-database"></i></span>
+                    <span>数据库信息</span>
+                </div>
+                <button type="button" class="si-collapse-btn" data-zui-toggle="card-collapse" aria-label="折叠" title="折叠 / 展开">
+                    <i data-zui-icon="expand" class="fa fa-plus"></i>
+                    <i data-zui-icon="collapse" class="fa fa-minus"></i>
+                </button>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    <?php foreach ($cacheModules as $mod): ?>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>
-                            <?php if ($mod['check']): ?>
-                            <i class="fa fa-check-circle text-success me-2"></i>
-                            <?php else: ?>
-                            <i class="fa fa-times-circle text-danger me-2"></i>
-                            <?php endif; ?>
-                            <?php echo e($mod['name']); ?>
-                        </span>
-                        <?php if ($mod['check']): ?>
-                        <span class="badge text-bg-success">已安装</span>
-                        <?php else: ?>
-                        <span class="badge text-bg-danger">未安装</span>
-                        <?php endif; ?>
-                    </div>
-                    <?php endforeach; ?>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-database me-2"></i>数据库驱动</span>
+                    <span class="si-pill text-uppercase"><?php echo e($dbDriver); ?></span>
+                </div>
+                <?php if (!empty($dbVersion)): ?>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-database me-2"></i>数据库版本</span>
+                    <span class="si-kv-value">v<?php echo e($dbVersion); ?></span>
+                </div>
+                <?php endif; ?>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-shield-halved me-2"></i>OpenSSL</span>
+                    <span class="si-kv-value"><?php echo e(defined("OPENSSL_VERSION_TEXT") ? OPENSSL_VERSION_TEXT : '不支持'); ?></span>
+                </div>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-plug me-2"></i>PDO 驱动</span>
+                    <span class="si-kv-value"><?php echo e(implode(' / ', PDO::getAvailableDrivers())); ?></span>
                 </div>
             </div>
         </div>
     </div>
-    <!--end::缓存模块支持-->
-</div>
-<!--end::Second Row-->
 
-<!--begin::已加载PHP模块-->
+    <div class="col-lg-6">
+        <div class="card si-card h-100 mb-0">
+            <div class="card-header si-card-head">
+                <div class="si-head-left">
+                    <span class="si-icon-box"><i class="fa fa-bolt"></i></span>
+                    <span>缓存模块支持</span>
+                </div>
+                <button type="button" class="si-collapse-btn" data-zui-toggle="card-collapse" aria-label="折叠" title="折叠 / 展开">
+                    <i data-zui-icon="expand" class="fa fa-plus"></i>
+                    <i data-zui-icon="collapse" class="fa fa-minus"></i>
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <?php foreach ($cacheModules as $mod): ?>
+                <div class="si-kv">
+                    <span class="si-kv-label"><i class="fa fa-puzzle-piece me-2"></i><?php echo e($mod['name']); ?></span>
+                    <?php if ($mod['check']): ?>
+                    <span class="si-status si-status-ok">已安装</span>
+                    <?php else: ?>
+                    <span class="si-status si-status-no">未安装</span>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-puzzle-piece card-header-icon text-primary"></i> 已加载 PHP 模块
+        <div class="card si-card mb-3">
+            <div class="card-header si-card-head">
+                <div class="si-head-left">
+                    <span class="si-icon-box"><i class="fa fa-puzzle-piece"></i></span>
+                    <span>已加载 PHP 模块</span>
                     <?php $extensions = get_loaded_extensions(); ?>
-                    <span class="badge text-bg-secondary ms-2">共 <?php echo count($extensions); ?> 个</span>
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
-                    </button>
+                    <span class="si-count-pill">共 <?php echo count($extensions); ?> 个</span>
                 </div>
+                <button type="button" class="si-collapse-btn" data-zui-toggle="card-collapse" aria-label="折叠" title="折叠 / 展开">
+                    <i data-zui-icon="expand" class="fa fa-plus"></i>
+                    <i data-zui-icon="collapse" class="fa fa-minus"></i>
+                </button>
             </div>
             <div class="card-body">
                 <div class="d-flex flex-wrap gap-2">
                     <?php foreach ($extensions as $ext): ?>
-                    <span class="badge text-bg-light border">
-                        <i class="fa fa-puzzle-piece text-muted me-1"></i><?php echo e($ext); ?>
-                    </span>
+                    <span class="si-ext-pill"><i class="fa fa-puzzle-piece me-1"></i><?php echo e($ext); ?></span>
                     <?php endforeach; ?>
                 </div>
             </div>
         </div>
     </div>
 </div>
-<!--end::已加载PHP模块-->

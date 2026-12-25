@@ -9,7 +9,7 @@ use zap\facades\Url;
 <div class="p-2">
     <div class="d-flex align-items-center mb-2">
         <span class="small text-muted me-auto">管理导航显示位置</span>
-        <button type="button" class="btn btn-success btn-sm" onclick="mlAddOrEdit(0)">
+        <button type="button" class="btn btn-primary btn-sm rounded-pill px-3" onclick="mlAddOrEdit(0)">
             <i class="fa fa-plus me-1"></i>添加位置
         </button>
     </div>

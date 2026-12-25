@@ -29,10 +29,15 @@ class LinkController extends AdminController
             $data['itemsByGroup'][$g['code']] = LinkManager::items($g['code']);
         }
 
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
+        $data['can_edit'] = $super || $rbac->check($this->permKey, 'edit');
+        $data['can_delete'] = $super || $rbac->check($this->permKey, 'delete');
         $data['page_title'] = '链接管理';
+        $data['page_subtitle'] = '维护轮播图、友情链接等分组与条目，支持定时上下线';
         $data['breadcrumbs'] = [
             ['title' => '控制台', 'url' => url_action('Index')],
-            ['title' => '外观'],
+            ['title' => '外观', 'url' => url_action('Theme')],
             ['title' => '链接管理'],
         ];
 

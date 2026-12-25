@@ -35,30 +35,66 @@ class TagController extends AdminController
         $this->requirePerm('view', '查看');
 
         $search = trim((string)Request::get('search', ''));
-        $builder = DB::table('node')->where('node_type', 'tag');
-        if ($search !== '') {
-            $builder->where('title', 'LIKE', "%{$search}%");
+        $filter = (string)Request::get('filter', 'all');
+        if (!in_array($filter, ['all', 'used', 'unused'], true)) {
+            $filter = 'all';
         }
-        $all = $builder->orderBy('id', 'DESC')->fetchAll() ?: [];
+        $perPageOptions = [20, 50, 100];
+        $limit = intval(Request::get('per_page', 20));
+        if (!in_array($limit, $perPageOptions, true)) {
+            $limit = 20;
+        }
 
-        // 使用次数实时统计（标签量级小，逐个 count 足够）
-        $rows = [];
+        $all = DB::table('node')->where('node_type', 'tag')->orderBy('id', 'DESC')->fetchAll() ?: [];
+
+        $stats = ['all' => count($all), 'used' => 0, 'unused' => 0];
+        $filtered = [];
         foreach ($all as $row) {
-            $row['usage_count'] = Tag::getUsageCount((int)$row['id']);
-            $rows[] = $row;
+            $usage = Tag::getUsageCount((int)$row['id']);
+            $row['usage_count'] = $usage;
+            if ($usage > 0) {
+                $stats['used']++;
+            } else {
+                $stats['unused']++;
+            }
+            if ($filter === 'used' && $usage === 0) {
+                continue;
+            }
+            if ($filter === 'unused' && $usage > 0) {
+                continue;
+            }
+            if ($search !== '') {
+                $title = (string)($row['title'] ?? '');
+                $slug = (string)($row['slug'] ?? '');
+                if (mb_stripos($title, $search) === false && mb_stripos($slug, $search) === false) {
+                    continue;
+                }
+            }
+            $filtered[] = $row;
         }
 
-        $total = count($rows);
-        $limit = 20;
-        $page = max(1, intval(Request::get('page', 1)));
-        $rows = array_slice($rows, ($page - 1) * $limit, $limit);
+        $total = count($filtered);
+        $pages = max(1, (int)ceil($total / $limit));
+        $page = min(max(1, intval(Request::get('page', 1))), $pages);
+        $rows = array_slice($filtered, ($page - 1) * $limit, $limit);
 
+        $rbac = app()->rbac;
         $data = [
-            'rows'        => $rows,
-            'search'      => $search,
-            'total'       => $total,
-            'page_title'  => '标签管理',
-            'breadcrumbs' => [
+            'rows'          => $rows,
+            'search'        => $search,
+            'filter'        => $filter,
+            'stats'         => $stats,
+            'total'         => $total,
+            'page'          => $page,
+            'pages'         => $pages,
+            'limit'         => $limit,
+            'per_page_opts' => $perPageOptions,
+            'can_add'       => $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'add'),
+            'can_edit'      => $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'edit'),
+            'can_delete'    => $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'delete'),
+            'page_title'    => '标签管理',
+            'page_subtitle' => '维护内容标签与别名，查看每个标签的使用情况',
+            'breadcrumbs'   => [
                 ['title' => '控制台', 'url' => url_action('Index')],
                 ['title' => '内容管理', 'url' => url_action('Node')],
                 ['title' => '标签管理'],
@@ -72,9 +108,8 @@ class TagController extends AdminController
      */
     public function form()
     {
-        $this->requirePerm('view', '查看');
-
         $id = intval(Request::get('id', 0));
+        $this->requirePerm($id > 0 ? 'edit' : 'add', $id > 0 ? '编辑' : '新增');
         $tag = $id > 0
             ? (DB::table('node')->where('id', $id)->where('node_type', 'tag')->first() ?: [])
             : [];

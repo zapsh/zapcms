@@ -32,11 +32,21 @@ class CommentController extends AdminController
     public function index()
     {
         $this->requirePerm('view');
-        $keyword    = Request::get('keyword', '');
-        $status     = Request::get('status', '');
-        $objectType = Request::get('object_type', '');
+        $keyword    = trim((string)Request::get('keyword', ''));
+        $status     = (string)Request::get('status', '');
+        $objectType = (string)Request::get('object_type', '');
+        $objectTypes = Comment::getObjectTypes();
+        if (!in_array($status, ['', '0', '1', '2'], true)) {
+            $status = '';
+        }
+        if ($objectType !== '' && !isset($objectTypes[$objectType])) {
+            $objectType = '';
+        }
+        $perPage    = (int)Request::get('per_page', 20);
+        if (!in_array($perPage, [20, 50, 100], true)) {
+            $perPage = 20;
+        }
         $page       = max(1, (int)Request::get('page', 1));
-        $perPage    = 20;
 
         $query = DB::table('comments');
 
@@ -58,6 +68,10 @@ class CommentController extends AdminController
         }
 
         $total = (int)$query->count();
+        $pages = max(1, (int)ceil($total / $perPage));
+        if ($page > $pages) {
+            $page = $pages;
+        }
         $query->orderBy('comment_id', 'DESC');
         $comments = $query->limit($perPage)->offset(($page - 1) * $perPage)->fetchAll(FETCH_ASSOC);
 
@@ -84,8 +98,17 @@ class CommentController extends AdminController
             }
         }
 
+        $rbac  = app()->rbac;
+        $super = $rbac->isSuperAdmin();
         view('comment.index', [
             'page_title'  => '评论管理',
+            'page_subtitle' => '审核、编辑与管理访客评论，支持批量处理',
+            'breadcrumbs' => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
+                ['title' => '评论管理'],
+            ],
+            'can_edit'    => $super || $rbac->check($this->permKey, 'edit'),
+            'can_delete'  => $super || $rbac->check($this->permKey, 'delete'),
             'comments'    => $comments,
             'objectInfos' => $objectInfos,
             'pageHelper'  => $pageHelper,
@@ -94,10 +117,13 @@ class CommentController extends AdminController
             'pendingCnt'  => $pendingCnt,
             'approvedCnt' => $approvedCnt,
             'spamCnt'     => $spamCnt,
+            'page'        => $page,
+            'pages'       => $pages,
+            'perPage'     => $perPage,
             'keyword'     => $keyword,
             'status'      => $status,
             'objectType'  => $objectType,
-            'objectTypes' => Comment::getObjectTypes(),
+            'objectTypes' => $objectTypes,
             'statusOptions' => Comment::getStatusOptions(),
         ]);
     }
@@ -107,10 +133,12 @@ class CommentController extends AdminController
      */
     public function form()
     {
+        $this->requirePerm('edit');
         $id      = (int)Request::get('id', 0);
         $comment = $id > 0 ? DB::table('comments')->where('comment_id', $id)->fetch(FETCH_ASSOC) : null;
         if (!$comment) {
-            return '评论不存在';
+            echo '<div class="p-4 text-center text-muted"><i class="fa fa-circle-info me-1"></i>评论不存在或已被删除</div>';
+            return;
         }
 
         // 关联对象信息 + 父评论

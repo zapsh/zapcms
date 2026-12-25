@@ -8,49 +8,44 @@
  *
  */
 
-use zapcms\support\Asset;
 use zap\facades\Url;
 
-!IS_AJAX && $this->layout('layouts/common');
+IS_AJAX !== true && $this->layout('layouts/common');
 
-$conn_name = config('database.default');
-$driver = \zap\DB::connection()->driver;
+$canEdit  = !empty($can_edit);
+$connName = config('database.default');
+$driver   = \zap\DB::connection()->driver;
 
-// 数据库信息
 $dbInfoItems = [];
 if ($driver === 'sqlite') {
-    $dsn = config("database.connections.{$conn_name}.dsn");
+    $dsn    = config("database.connections.{$connName}.dsn");
     $dbPath = str_replace('sqlite:', '', $dsn);
-    $dbInfoItems[] = ['label' => '数据库路径', 'value' => $dbPath, 'icon' => 'fa-folder-open', 'color' => 'secondary'];
-    $dbInfoItems[] = ['label' => '数据库大小', 'value' => \zap\util\FileUtils::sizeOf($dbPath, true), 'icon' => 'fa-hdd', 'color' => 'info'];
+    $dbInfoItems[] = ['label' => '数据库路径', 'value' => $dbPath, 'icon' => 'fa-folder-open'];
+    $dbInfoItems[] = ['label' => '数据库大小', 'value' => \zap\util\FileUtils::sizeOf($dbPath, true), 'icon' => 'fa-hard-drive'];
 } elseif ($driver === 'mysql' || $driver === 'mariadb') {
-    $host = config("database.connections.{$conn_name}.host");
-    $dbname = config("database.connections.{$conn_name}.dbname");
-    $dbInfoItems[] = ['label' => '数据库主机', 'value' => $host, 'icon' => 'fa-server', 'color' => 'secondary'];
-    $dbInfoItems[] = ['label' => '数据库名称', 'value' => $dbname, 'icon' => 'fa-database', 'color' => 'warning'];
-    // 尝试获取数据库大小
+    $host   = config("database.connections.{$connName}.host");
+    $dbname = config("database.connections.{$connName}.dbname");
+    $dbInfoItems[] = ['label' => '数据库主机', 'value' => $host, 'icon' => 'fa-server'];
+    $dbInfoItems[] = ['label' => '数据库名称', 'value' => $dbname, 'icon' => 'fa-database'];
     try {
         $sizeRows = \zap\DB::select(
             "SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS size_mb FROM information_schema.tables WHERE table_schema = :dbname GROUP BY table_schema",
             ['dbname' => $dbname]
         );
         if (!empty($sizeRows)) {
-            $dbInfoItems[] = ['label' => '数据库大小', 'value' => $sizeRows[0]['size_mb'] . ' MB', 'icon' => 'fa-hdd', 'color' => 'info'];
+            $dbInfoItems[] = ['label' => '数据库大小', 'value' => $sizeRows[0]['size_mb'] . ' MB', 'icon' => 'fa-hard-drive'];
         }
     } catch (\Throwable $e) {}
 }
 
-// 表列表（含附加信息）
-// getDatabaseTableNames() 已统一返回纯表名字符串数组，这里直接遍历即可。
 $tableData = [];
 $tablesRaw = \zapcms\support\SysInfo::getDatabaseTableNames();
 foreach ($tablesRaw as $name) {
-    $name = (string) $name;
+    $name  = (string) $name;
     $entry = ['name' => $name, 'rows' => '', 'size' => ''];
 
     try {
         if ($driver !== 'sqlite') {
-            // MySQL: 一次 SHOW TABLE STATUS 同时拿到行数与大小，避免逐表 COUNT(*)
             $info = \zap\DB::select("SHOW TABLE STATUS LIKE :tname", ['tname' => $name]);
             if (!empty($info)) {
                 $entry['rows'] = (int) ($info[0]['Rows'] ?? 0);
@@ -60,107 +55,171 @@ foreach ($tablesRaw as $name) {
                 }
             }
         }
-        // SQLite: 表格对 sqlite 隐藏了行数/大小列，不逐表 COUNT(*)（纯浪费的 N 条查询）
     } catch (\Throwable $e) {}
 
     $tableData[] = $entry;
 }
 
 $totalTables = count($tableData);
+$dbSizeText  = '';
+foreach ($dbInfoItems as $infoItem) {
+    if ($infoItem['label'] === '数据库大小') {
+        $dbSizeText = (string) $infoItem['value'];
+        break;
+    }
+}
 ?>
 
-<!--begin::数据库连接信息-->
-<div class="row">
+<style>
+.app-main > .app-content-header { padding: 1rem 1rem .75rem !important; border-bottom: 0 !important; margin-bottom: 0 !important; background: transparent !important; }
+.app-main > .app-content-header h1 { font-weight: 600; font-size: 1.12rem !important; color: var(--bs-emphasis-color); }
+.app-main > .app-content-header .page-subtitle { font-size: .8rem; color: var(--bs-secondary-color); }
+.app-main > .app-content-header .breadcrumb { font-size: .78rem; margin-bottom: 0; }
+.app-main > .app-content-header .breadcrumb a { color: var(--bs-secondary-color); text-decoration: none; }
+.app-main > .app-content-header .breadcrumb a:hover { color: #0d6efd; }
+.app-main > .app-content-header .breadcrumb-item.active { color: var(--bs-secondary-color); }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+
+.db-card {
+    border: 1px solid var(--bs-border-color) !important;
+    border-radius: .85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    background: var(--bs-body-bg);
+}
+.db-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
+}
+.db-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); }
+.db-icon-box {
+    width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+}
+.db-count-pill {
+    display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 500; line-height: 1.4;
+    background: rgba(13, 110, 253, .09); color: #0d6efd;
+}
+.db-pill {
+    display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+    font-size: .76rem; line-height: 1.4; font-variant-numeric: tabular-nums;
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color);
+}
+.db-kv-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: .7rem 1.15rem; border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+.db-kv-row:last-child { border-bottom: 0; }
+.db-kv-label { color: var(--bs-secondary-color); font-size: .84rem; flex-shrink: 0; }
+.db-kv-value { font-weight: 500; font-size: .85rem; color: var(--bs-body-color); text-align: right; word-break: break-all; }
+.db-note-box {
+    background: var(--bs-tertiary-bg); border-radius: .65rem; padding: .6rem .85rem;
+    font-size: .78rem; color: var(--bs-secondary-color); word-break: break-all;
+}
+.db-note-box code { color: var(--bs-body-color); }
+.db-table { --bs-table-bg: transparent; }
+.db-table thead th {
+    background-color: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
+    font-weight: 500; font-size: .8rem; white-space: nowrap;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.db-table > :not(caption) > * > * { padding: .68rem 1rem; border-color: var(--bs-border-color); }
+.db-table code {
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color);
+    padding: .2rem .5rem; border-radius: .4rem; font-size: .8rem;
+}
+</style>
+
+<div class="row g-3 mb-3">
     <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-database card-header-icon text-warning"></i> 数据库连接信息
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
-                    </button>
+        <div class="card db-card h-100">
+            <div class="card-header db-card-head">
+                <div class="db-head-left">
+                    <span class="db-icon-box"><i class="fa fa-database"></i></span>
+                    <span>数据库连接信息</span>
                 </div>
+                <span class="db-count-pill text-uppercase"><?php echo e($driver); ?></span>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span><i class="fa fa-plug me-2 text-warning"></i>数据库驱动</span>
-                        <span class="badge text-bg-warning text-uppercase"><?php echo e($driver); ?></span>
-                    </div>
-                    <?php foreach ($dbInfoItems as $item): ?>
-                    <div class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>
-                            <i class="fa <?php echo e($item['icon']); ?> me-2 text-<?php echo e($item['color']); ?>"></i>
-                            <?php echo e($item['label']); ?>
-                        </span>
-                        <span class="fw-semibold text-break" style="max-width: 60%;"><?php echo e($item['value']); ?></span>
-                    </div>
-                    <?php endforeach; ?>
+                <div class="db-kv-row">
+                    <span class="db-kv-label"><i class="fa fa-plug me-2"></i>数据库驱动</span>
+                    <span class="db-pill text-uppercase"><?php echo e($driver); ?></span>
                 </div>
+                <?php foreach ($dbInfoItems as $item): ?>
+                <div class="db-kv-row">
+                    <span class="db-kv-label"><i class="fa <?php echo e($item['icon']); ?> me-2"></i><?php echo e($item['label']); ?></span>
+                    <span class="db-kv-value"><?php echo e($item['value']); ?></span>
+                </div>
+                <?php endforeach; ?>
             </div>
         </div>
     </div>
 
-    <!--begin::备份操作-->
     <div class="col-lg-6">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-cloud-upload-alt card-header-icon text-primary"></i> 备份与还原
-                </h3>
+        <div class="card db-card h-100">
+            <div class="card-header db-card-head">
+                <div class="db-head-left">
+                    <span class="db-icon-box"><i class="fa fa-cloud-arrow-up"></i></span>
+                    <span>备份与还原</span>
+                </div>
+                <a href="<?php echo Url::action('System@backupList'); ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <i class="fa fa-clock-rotate-left me-1"></i>备份历史
+                </a>
             </div>
-            <div class="card-body text-center py-5">
-                <div class="mb-4">
-                    <i class="fa fa-cloud-upload-alt text-primary" style="font-size: 3rem;"></i>
+            <div class="card-body d-flex flex-column justify-content-between">
+                <div>
+                    <p class="mb-2 fw-semibold" style="font-size:.92rem;">数据库备份与还原</p>
+                    <p class="text-secondary small mb-3">将数据库结构和数据导出为 SQL 备份文件，历史备份可在备份历史中下载或还原。</p>
+                    <?php if ($canEdit): ?>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary rounded-pill px-3" id="btnBackup">
+                            <i class="fa fa-cloud-arrow-up me-1"></i><span>立即备份</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-primary rounded-pill px-3" id="btnBackupData">
+                            <i class="fa fa-table me-1"></i><span>仅备份数据</span>
+                        </button>
+                    </div>
+                    <?php else: ?>
+                    <div class="db-note-box mb-0">
+                        <i class="fa fa-circle-info me-1" style="color:#0d6efd;"></i>
+                        当前账号仅有查看权限，备份操作需要数据库管理编辑权限；您仍可查看备份历史。
+                    </div>
+                    <?php endif; ?>
                 </div>
-                <h5 class="fw-bold">数据库备份与还原</h5>
-                <p class="text-muted">将数据库结构和数据导出为 SQL 文件，或从备份文件还原。</p>
-                <div class="d-flex justify-content-center gap-3 mt-4">
-                    <button onclick="doBackup()" type="button" class="btn btn-primary px-3">
-                        <i class="fa fa-cloud-upload-alt me-2"></i>立即备份
-                    </button>
-                    <button onclick="doBackupData()" type="button" class="btn btn-outline-primary px-3">
-                        <i class="fa fa-table me-2"></i>仅备份数据
-                    </button>
-                    <a href="<?php echo Url::action('System@backupList'); ?>" class="btn btn-outline-secondary px-3">
-                        <i class="fa fa-history me-2"></i>备份历史
-                    </a>
+                <div class="db-note-box mt-3">
+                    <i class="fa fa-folder-open me-1"></i>备份路径：<code><?php echo e(var_path('backups/sql')); ?></code>
+                    <span class="mx-1">·</span>自动保留最近 <?php echo e(\zapcms\helpers\Database::MAX_BACKUPS); ?> 个备份
                 </div>
-                <p class="text-muted small mt-3 mb-0">
-                    <i class="fa fa-info-circle me-1"></i>备份文件存储路径：<code><?php echo var_path('backups/sql'); ?></code>，自动保留最近 <?php echo \zapcms\helpers\Database::MAX_BACKUPS; ?> 个备份
-                </p>
             </div>
         </div>
     </div>
-    <!--end::备份操作-->
 </div>
-<!--end::数据库连接信息-->
 
-<!--begin::数据库表列表-->
 <div class="row">
     <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-header">
-                <h3 class="card-title">
-                    <i class="fa fa-table card-header-icon text-success"></i> 数据库表
-                    <span class="badge text-bg-success ms-2">共 <?php echo e($totalTables); ?> 张表</span>
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
+        <div class="card db-card mb-3">
+            <div class="card-header db-card-head">
+                <div class="db-head-left">
+                    <span class="db-icon-box"><i class="fa fa-table-list"></i></span>
+                    <span>数据库表</span>
+                    <span class="db-count-pill">共 <?php echo e($totalTables); ?> 张表</span>
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <?php if ($dbSizeText !== ''): ?>
+                    <span class="db-pill">总占用 <?php echo e($dbSizeText); ?></span>
+                    <?php endif; ?>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" id="btnRefreshTables">
+                        <i class="fa fa-rotate me-1"></i>刷新
                     </button>
                 </div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover table-striped align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="table table-hover align-middle mb-0 db-table">
+                        <thead>
                             <tr>
-                                <th style="width: 60px;">#</th>
+                                <th style="width: 64px;">#</th>
                                 <th>表名</th>
                                 <?php if ($driver !== 'sqlite'): ?>
                                 <th class="text-end">行数</th>
@@ -171,32 +230,29 @@ $totalTables = count($tableData);
                         <tbody>
                             <?php if (empty($tableData)): ?>
                             <tr>
-                                <td colspan="<?php echo $driver !== 'sqlite' ? 4 : 2; ?>" class="text-center text-muted py-4">
-                                    <i class="fa fa-inbox" style="font-size: 2rem; display: block;"></i>
+                                <td colspan="<?php echo $driver !== 'sqlite' ? 4 : 2; ?>" class="text-center text-secondary py-5">
+                                    <i class="fa fa-inbox mb-2" style="font-size: 1.8rem; display: block;"></i>
                                     暂无数据表
                                 </td>
                             </tr>
                             <?php else: ?>
                             <?php foreach ($tableData as $idx => $table): ?>
                             <tr>
-                                <td class="text-muted"><?php echo $idx + 1; ?></td>
-                                <td>
-                                    <i class="fa fa-table me-2 text-success"></i>
-                                    <code><?php echo e($table['name']); ?></code>
-                                </td>
+                                <td class="text-secondary"><?php echo $idx + 1; ?></td>
+                                <td><code><?php echo e($table['name']); ?></code></td>
                                 <?php if ($driver !== 'sqlite'): ?>
                                 <td class="text-end">
                                     <?php if ($table['rows'] !== ''): ?>
-                                    <span class="badge text-bg-light"><?php echo number_format($table['rows']); ?> 行</span>
+                                    <span class="db-pill"><?php echo number_format($table['rows']); ?> 行</span>
                                     <?php else: ?>
-                                    <span class="text-muted">-</span>
+                                    <span class="text-secondary">—</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
                                     <?php if ($table['size'] !== ''): ?>
-                                    <span class="fw-semibold"><?php echo e($table['size']); ?></span>
+                                    <span class="fw-semibold" style="font-variant-numeric:tabular-nums;"><?php echo e($table['size']); ?></span>
                                     <?php else: ?>
-                                    <span class="text-muted">-</span>
+                                    <span class="text-secondary">—</span>
                                     <?php endif; ?>
                                 </td>
                                 <?php endif; ?>
@@ -210,45 +266,64 @@ $totalTables = count($tableData);
         </div>
     </div>
 </div>
-<!--end::数据库表列表-->
 
 <script>
-function doBackup() {
-    const load = Zap.loading('正在备份数据库，请稍后...');
-    $.ajax({
-        url: '<?php echo Url::action('System@backup'); ?>',
-        method: 'post',
-        success: function (data) {
-            if (data.code === 0) {
-                ZapToast.alert(data.msg + ' (仅保留最近 <?php echo \zapcms\helpers\Database::MAX_BACKUPS; ?> 个)', {bgColor: bgSuccess, position: Toast_Pos_Center});
-            } else {
-                ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
-            }
-        },
-        error: function () {
-            ZapToast.alert('备份请求失败，请稍后重试', {bgColor: bgDanger, position: Toast_Pos_Center});
+(function ($) {
+    var busy = false;
+    var urls = {
+        backup: '<?php echo Url::action('System@backup'); ?>',
+        backupData: '<?php echo Url::action('System@backupData'); ?>'
+    };
+    var maxBackups = <?php echo (int) \zapcms\helpers\Database::MAX_BACKUPS; ?>;
+
+    function toast(msg, ok) {
+        ZapToast.alert(msg, {bgColor: ok ? bgSuccess : bgDanger, position: Toast_Pos_Center});
+    }
+
+    function runBackup($btn, url, loadingText) {
+        if (busy) {
+            return;
         }
-    }).always(function () {
-        load.dispose()
-    });
-}
-function doBackupData() {
-    const load = Zap.loading('正在备份数据，请稍后...');
-    $.ajax({
-        url: '<?php echo Url::action('System@backupData'); ?>',
-        method: 'post',
-        success: function (data) {
-            if (data.code === 0) {
-                ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
+        busy = true;
+        var original = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin me-1"></i><span>处理中...</span>');
+        var load = Zap.loading(loadingText);
+
+        $.ajax({
+            url: url,
+            method: 'post',
+            dataType: 'json'
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                var msg = data.msg || '备份成功';
+                if (url === urls.backup) {
+                    msg += '（仅保留最近 ' + maxBackups + ' 个）';
+                }
+                toast(msg, true);
             } else {
-                ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
+                toast((data && data.msg) ? data.msg : '备份失败', false);
             }
-        },
-        error: function () {
-            ZapToast.alert('备份请求失败，请稍后重试', {bgColor: bgDanger, position: Toast_Pos_Center});
-        }
-    }).always(function () {
-        load.dispose()
-    });
-}
+        }).fail(function () {
+            toast('备份请求失败，请稍后重试', false);
+        }).always(function () {
+            load.dispose();
+            $btn.prop('disabled', false).html(original);
+            busy = false;
+        });
+    }
+
+    $(document)
+        .off('click.dbPage')
+        .on('click.dbPage', '#btnBackup', function () {
+            runBackup($(this), urls.backup, '正在备份数据库，请稍后...');
+        })
+        .on('click.dbPage', '#btnBackupData', function () {
+            runBackup($(this), urls.backupData, '正在备份数据，请稍后...');
+        })
+        .on('click.dbPage', '#btnRefreshTables', function () {
+            if (!busy) {
+                Zap.reload();
+            }
+        });
+})(jQuery);
 </script>

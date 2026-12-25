@@ -11,7 +11,6 @@
 $knownLocales  = $known_locales ?? [];
 $selectedCodes = array_column($locales ?? [], 'code');
 
-// 尚未启用的已知语言
 $restLocales = [];
 foreach ($knownLocales as $code) {
     if (!in_array($code, $selectedCodes, true)) {
@@ -19,237 +18,396 @@ foreach ($knownLocales as $code) {
     }
 }
 
-!IS_AJAX && $this->layout('layouts/common');
+IS_AJAX !== true && $this->layout('layouts/common');
+
+$canEdit = !empty($can_edit);
 ?>
 
-    <div class="row">
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="fa-solid fa-language me-2"></i>启用语言</h5>
-                </div>
-                <div class="card-body">
-                    <p class="text-muted">
-                        勾选站点支持的语言，并设置默认语言。默认语言的 URL 不带语言前缀（保持现有链接不变），
-                        其它语言以前缀形式访问，如 <code>/en/about.html</code>。
-                    </p>
+<style>
+.app-main > .app-content-header { padding: 1rem 1rem .75rem !important; border-bottom: 0 !important; margin-bottom: 0 !important; background: transparent !important; }
+.app-main > .app-content-header h1 { font-weight: 600; font-size: 1.12rem !important; color: var(--bs-emphasis-color); }
+.app-main > .app-content-header .page-subtitle { font-size: .8rem; color: var(--bs-secondary-color); }
+.app-main > .app-content-header .breadcrumb { font-size: .78rem; margin-bottom: 0; }
+.app-main > .app-content-header .breadcrumb a { color: var(--bs-secondary-color); text-decoration: none; }
+.app-main > .app-content-header .breadcrumb a:hover { color: #0d6efd; }
+.app-main > .app-content-header .breadcrumb-item.active { color: var(--bs-secondary-color); }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
 
-                    <form id="languageForm">
-                        <div class="row g-2">
+.la-card {
+    border: 1px solid var(--bs-border-color) !important;
+    border-radius: .85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    background: var(--bs-body-bg);
+}
+.la-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
+}
+.la-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); }
+.la-icon-box {
+    width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+}
+.la-count-pill {
+    display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 500; line-height: 1.4;
+    background: rgba(13, 110, 253, .09); color: #0d6efd;
+}
+.la-section-title { font-size: .86rem; font-weight: 600; color: var(--bs-emphasis-color); margin-bottom: .65rem; display: flex; align-items: center; }
+.la-pill {
+    display: inline-block; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; line-height: 1.4;
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color); font-family: var(--bs-font-monospace);
+}
+.la-pill-blue { background: rgba(13, 110, 253, .09); color: #0d6efd; font-family: inherit; font-weight: 500; }
+
+.la-enabled-box {
+    border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: .75rem .85rem;
+    background: var(--bs-body-bg); height: 100%; transition: border-color .15s ease, background-color .15s ease;
+}
+.locale-card:has(input[name="default_locale"]:checked) .la-enabled-box {
+    border-color: rgba(13, 110, 253, .45); background: rgba(13, 110, 253, .035);
+}
+.la-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.la-avail-card {
+    display: flex; align-items: center; gap: .55rem; width: 100%;
+    border: 1px solid var(--bs-border-color); border-radius: 999px; padding: .45rem .85rem;
+    cursor: pointer; margin: 0; background: var(--bs-body-bg); transition: all .15s ease; user-select: none;
+}
+.la-avail-card:hover { border-color: rgba(13, 110, 253, .4); }
+.la-avail-card:has(input:checked), .la-avail-card.is-checked {
+    border-color: #0d6efd; background: rgba(13, 110, 253, .07);
+}
+.la-avail-card input { margin: 0; flex-shrink: 0; }
+.la-avail-label { font-size: .83rem; font-weight: 500; color: var(--bs-body-color); }
+
+.la-custom-group .form-control { border-radius: 0; border-color: var(--bs-border-color); background: var(--bs-body-bg); font-size: .86rem; }
+.la-custom-group .input-group-text {
+    border-radius: 999px 0 0 999px; border-color: var(--bs-border-color);
+    background: var(--bs-tertiary-bg); color: #0d6efd;
+}
+.la-custom-group .input-group-text:last-child, .la-custom-group .btn:last-child {
+    border-radius: 0 999px 999px 0; border-color: var(--bs-border-color); background: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
+}
+
+.la-opt-card {
+    display: flex; align-items: flex-start; gap: .6rem; height: 100%; margin: 0;
+    border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: .75rem .9rem;
+    cursor: pointer; background: var(--bs-body-bg); transition: all .15s ease;
+}
+.la-opt-card:hover { border-color: rgba(13, 110, 253, .35); }
+.la-opt-card:has(input:checked), .la-opt-card.is-checked {
+    border-color: #0d6efd; background: rgba(13, 110, 253, .055);
+}
+.la-opt-card input { margin-top: .2rem; flex-shrink: 0; }
+.la-opt-title { font-size: .85rem; font-weight: 600; color: var(--bs-body-color); }
+.la-opt-desc { font-size: .76rem; color: var(--bs-secondary-color); margin-top: .2rem; line-height: 1.5; }
+
+.la-soft-bar {
+    background: rgba(13, 110, 253, .06); border: 1px solid rgba(13, 110, 253, .15);
+    color: var(--bs-body-color); border-radius: .65rem; padding: .6rem .85rem; font-size: .82rem;
+}
+.la-help-item { display: flex; align-items: flex-start; gap: .7rem; font-size: .82rem; line-height: 1.6; color: var(--bs-body-color); }
+.la-help-item + .la-help-item { margin-top: .95rem; }
+.la-help-icon {
+    width: 28px; height: 28px; border-radius: .5rem; flex-shrink: 0; margin-top: .05rem;
+    background: rgba(13, 110, 253, .09); color: #0d6efd;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .8rem;
+}
+</style>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card la-card mb-3">
+            <div class="card-header la-card-head">
+                <div class="la-head-left">
+                    <span class="la-icon-box"><i class="fa fa-language"></i></span>
+                    <span>启用语言</span>
+                    <span class="la-count-pill" id="enabledLocaleCount"><?php echo count($locales); ?> 种语言</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-secondary small mb-3">
+                    勾选站点支持的语言，并设置默认语言。默认语言的 URL 不带语言前缀（保持现有链接不变），
+                    其它语言以前缀形式访问，如 <code>/en/about.html</code>。
+                </p>
+
+                <?php if (!$canEdit): ?>
+                <div class="la-soft-bar mb-3">
+                    <i class="fa fa-lock me-1" style="color:#0d6efd;"></i>当前为只读模式，保存多语言设置需要多语言管理编辑权限。
+                </div>
+                <?php endif; ?>
+
+                <form id="languageForm">
+                    <fieldset class="la-fieldset" <?php echo $canEdit ? '' : 'disabled'; ?>>
+                        <div class="la-section-title">已启用语言</div>
+                        <div class="row g-2" id="enabledLocalesWrap">
                             <?php foreach ($locales as $item): ?>
-                                <div class="col-md-4">
-                                    <div class="border rounded p-2 h-100 d-flex justify-content-between align-items-start locale-card">
+                            <div class="col-md-6 col-xl-4 locale-card">
+                                <div class="la-enabled-box">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
                                         <div class="form-check mb-0">
                                             <input class="form-check-input" type="radio" name="default_locale"
                                                    id="default_<?php echo e($item['code']); ?>"
                                                    value="<?php echo e($item['code']); ?>"
                                                    <?php echo $item['is_default'] ? 'checked' : ''; ?>>
-                                            <label class="form-check-label w-100" for="default_<?php echo e($item['code']); ?>">
-                                                <small class="d-block text-muted">设为默认</small>
-                                                <strong><?php echo e($item['title']); ?></strong>
-                                                <small class="d-block text-muted"><?php echo e($item['code']); ?></small>
+                                            <label class="form-check-label" for="default_<?php echo e($item['code']); ?>">
+                                                <small class="d-block text-secondary" style="font-size:.72rem;">设为默认</small>
+                                                <strong class="d-block mt-1" style="font-size:.9rem;"><?php echo e($item['title']); ?></strong>
                                             </label>
                                         </div>
-                                        <?php if (!empty($item['is_default'])): ?>
-                                            <span class="badge text-bg-primary flex-shrink-0 ms-2">默认</span>
-                                        <?php else: ?>
-                                            <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0 ms-2 btn-remove-locale"
+                                        <div class="d-flex align-items-center gap-1">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger rounded-pill px-2 btn-remove-locale <?php echo !empty($item['is_default']) ? 'd-none' : ''; ?>"
                                                     title="移除该语言">
-                                                <i class="fa-solid fa-xmark"></i>
+                                                <i class="fa fa-xmark"></i>
                                             </button>
-                                        <?php endif; ?>
-                                        <input type="hidden" name="locales[]" value="<?php echo e($item['code']); ?>">
+                                        </div>
                                     </div>
+                                    <div class="d-flex align-items-center justify-content-between mt-2">
+                                        <span class="la-pill"><?php echo e($item['code']); ?></span>
+                                        <span class="la-pill la-pill-blue la-default-badge <?php echo empty($item['is_default']) ? 'd-none' : ''; ?>">默认</span>
+                                    </div>
+                                    <input type="hidden" name="locales[]" value="<?php echo e($item['code']); ?>">
                                 </div>
+                            </div>
                             <?php endforeach; ?>
                         </div>
-                        <p class="form-text mb-0">
-                            默认语言不可移除；如需删除默认语言，请先把其它语言设为默认并保存，再回来移除。
+                        <p class="form-text small text-secondary mb-0 mt-2">
+                            默认语言不可直接移除；如需删除默认语言，请先把其它语言设为默认并保存，再回来移除。
                         </p>
 
                         <?php if ($restLocales !== []): ?>
-                            <hr>
-                            <label class="form-label fw-semibold">添加语言</label>
-                            <div class="row g-2">
-                                <?php foreach ($restLocales as $code): ?>
-                                    <div class="col-md-3">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox"
-                                                   name="locales[]" value="<?php echo e($code); ?>"
-                                                   id="locale_<?php echo e($code); ?>">
-                                            <label class="form-check-label" for="locale_<?php echo e($code); ?>">
-                                                <?php echo e(\zapcms\services\Locale::name($code)); ?>
-                                                <small class="text-muted"><?php echo e($code); ?></small>
-                                            </label>
-                                        </div>
-                                    </div>
-                                <?php endforeach; ?>
-                            </div>
+                        <hr class="my-4" style="border-color:var(--bs-border-color);">
+                        <div class="la-section-title">可用语言</div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <?php foreach ($restLocales as $code): ?>
+                            <label class="la-avail-card" style="width:auto;" for="locale_<?php echo e($code); ?>">
+                                <input class="form-check-input la-avail-check" type="checkbox"
+                                       name="locales[]" value="<?php echo e($code); ?>"
+                                       id="locale_<?php echo e($code); ?>">
+                                <span class="la-avail-label"><?php echo e(\zapcms\services\Locale::name($code)); ?></span>
+                                <span class="la-pill"><?php echo e($code); ?></span>
+                            </label>
+                            <?php endforeach; ?>
+                        </div>
                         <?php endif; ?>
 
-                        <hr>
-                        <div class="mb-3">
-                            <label for="custom_locale" class="form-label fw-semibold">自定义语言代码</label>
+                        <hr class="my-4" style="border-color:var(--bs-border-color);">
+                        <div class="la-section-title">自定义语言代码</div>
+                        <div class="input-group la-custom-group" style="max-width:420px;">
+                            <span class="input-group-text"><i class="fa fa-plus"></i></span>
                             <input type="text" class="form-control" id="custom_locale" name="custom_locale"
-                                   placeholder="如 pt-BR，留空则不添加">
-                            <div class="form-text">支持 BCP-47 写法，如 <code>zh-TW</code>、<code>pt-BR</code></div>
+                                   placeholder="如 zh_TW，留空则不添加">
                         </div>
+                        <div class="form-text small text-secondary mt-1">支持 BCP-47 写法，如 <code>zh_TW</code>、<code>zh-TW</code>、<code>pt-BR</code></div>
 
-                        <hr>
+                        <hr class="my-4" style="border-color:var(--bs-border-color);">
                         <?php
                         $nodeStrategy    = $node_strategy ?? 'fallback';
                         $catalogStrategy = $catalog_strategy ?? 'fallback';
+                        $strategyGroups  = [
+                            'node_strategy' => [
+                                'title' => '内容无译文时的处理',
+                                'value' => $nodeStrategy,
+                                'options' => [
+                                    'fallback' => ['回退默认语言', '访问无译文的内容时显示默认语言原文（标题/摘要/正文逐字段回退）'],
+                                    'hide'     => ['不显示该内容', '尚未翻译的内容在前台列表不出现，详情页按 404 处理；后台管理列表不受影响'],
+                                ],
+                            ],
+                            'catalog_strategy' => [
+                                'title' => '栏目无译文时的处理',
+                                'value' => $catalogStrategy,
+                                'options' => [
+                                    'fallback' => ['回退默认语言', '栏目未翻译时显示默认语言名称，导航结构保持完整'],
+                                    'hide'     => ['不显示该栏目', '未翻译的栏目连同子栏目从导航菜单中隐藏，栏目页按 404 处理'],
+                                ],
+                            ],
+                        ];
                         ?>
-                        <label class="form-label fw-semibold">内容无译文时的处理</label>
-                        <div class="form-check mb-1">
-                            <input class="form-check-input" type="radio" name="node_strategy" id="node_strategy_fallback"
-                                   value="fallback" <?php echo $nodeStrategy !== 'hide' ? 'checked' : ''; ?>>
-                            <label class="form-check-label" for="node_strategy_fallback">
-                                回退默认语言
-                                <small class="d-block text-muted">访问无译文的内容时显示默认语言原文（标题/摘要/正文逐字段回退）</small>
-                            </label>
+                        <div class="row g-3">
+                            <?php foreach ($strategyGroups as $name => $group): ?>
+                            <div class="col-md-6 la-strategy-group">
+                                <div class="la-section-title"><?php echo e($group['title']); ?></div>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php foreach ($group['options'] as $optVal => $optMeta): ?>
+                                    <?php $optId = $name . '_' . $optVal; $checked = $optVal === $group['value']; ?>
+                                    <label class="la-opt-card <?php echo $checked ? 'is-checked' : ''; ?>" for="<?php echo e($optId); ?>">
+                                        <input class="form-check-input" type="radio" name="<?php echo e($name); ?>"
+                                               id="<?php echo e($optId); ?>" value="<?php echo e($optVal); ?>"
+                                               <?php echo $checked ? 'checked' : ''; ?>>
+                                        <span>
+                                            <span class="la-opt-title d-block"><?php echo e($optMeta[0]); ?></span>
+                                            <span class="la-opt-desc d-block"><?php echo e($optMeta[1]); ?></span>
+                                        </span>
+                                    </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                            <?php endforeach; ?>
                         </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="node_strategy" id="node_strategy_hide"
-                                   value="hide" <?php echo $nodeStrategy === 'hide' ? 'checked' : ''; ?>>
-                            <label class="form-check-label" for="node_strategy_hide">
-                                不显示该内容
-                                <small class="d-block text-muted">发布新闻等内容尚未翻译时，前台列表不出现该条目，详情页按 404 处理；后台管理列表不受影响</small>
-                            </label>
-                        </div>
+                    </fieldset>
+                </form>
 
-                        <hr>
-                        <label class="form-label fw-semibold">栏目无译文时的处理</label>
-                        <div class="form-check mb-1">
-                            <input class="form-check-input" type="radio" name="catalog_strategy" id="catalog_strategy_fallback"
-                                   value="fallback" <?php echo $catalogStrategy !== 'hide' ? 'checked' : ''; ?>>
-                            <label class="form-check-label" for="catalog_strategy_fallback">
-                                回退默认语言
-                                <small class="d-block text-muted">栏目未翻译时显示默认语言名称，导航结构保持完整</small>
-                            </label>
-                        </div>
-                        <div class="form-check">
-                            <input class="form-check-input" type="radio" name="catalog_strategy" id="catalog_strategy_hide"
-                                   value="hide" <?php echo $catalogStrategy === 'hide' ? 'checked' : ''; ?>>
-                            <label class="form-check-label" for="catalog_strategy_hide">
-                                不显示该栏目
-                                <small class="d-block text-muted">未翻译的栏目连同子栏目从导航菜单中隐藏，栏目页按 404 处理</small>
-                            </label>
-                        </div>
-                    </form>
-
-                    <button type="button" id="save-languages" class="btn btn-primary">
-                        <i class="fa-solid fa-floppy-disk me-1"></i> 保存设置
+                <?php if ($canEdit): ?>
+                <div class="mt-4 d-flex align-items-center gap-3 flex-wrap">
+                    <button type="button" id="save-languages" class="btn btn-primary rounded-pill px-4">
+                        <i class="fa fa-floppy-disk me-1"></i>保存设置
                     </button>
+                    <span class="text-secondary small">保存后立即生效，已缓存的前台路由会自动刷新。</span>
                 </div>
-            </div>
-        </div>
-
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <h5 class="card-title mb-0"><i class="fa-solid fa-circle-info me-2"></i>使用说明</h5>
-                </div>
-                <div class="card-body">
-                    <ul class="list-unstyled mb-0 small">
-                        <li class="mb-2">
-                            <i class="fa-solid fa-circle-check text-success me-1"></i>
-                            主表 <code>node</code> / <code>catalog</code> 继续保存默认语言内容，
-                            其它语言写入翻译子表 <code>translations</code>。
-                        </li>
-                        <li class="mb-2">
-                            <i class="fa-solid fa-language text-info me-1"></i>
-                            内容编辑页底部新增「多语言翻译」区块，栏目表单里也有多语言名称输入。
-                        </li>
-                        <li class="mb-2">
-                            <i class="fa-solid fa-link text-info me-1"></i>
-                            留空的字段前台会自动回退到默认语言内容，不会出现空白页。
-                        </li>
-                        <li class="mb-2">
-                            <i class="fa-solid fa-sitemap text-info me-1"></i>
-                            启用后前台自动输出 <code>hreflang</code> 备用链接，Sitemap 也会带上多语言条目。
-                        </li>
-                        <li class="mb-2">
-                            <i class="fa-solid fa-triangle-exclamation text-danger me-1"></i>
-                            只启用一个语言时，多语言相关的前缀与重写逻辑完全关闭，行为与改造前一致。
-                        </li>
-                    </ul>
-                </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // 已启用语言：非默认语言可移除，移除后其 locales[] 隐藏域随卡片一起消失
-    document.querySelectorAll('.btn-remove-locale').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var card = btn.closest('.locale-card');
-            if (!card) {
-                return;
-            }
-            if (document.querySelectorAll('.locale-card').length <= 1) {
-                alert('至少保留一个语言');
-                return;
-            }
-            card.remove();
-        });
-    });
+    <div class="col-lg-4">
+        <div class="card la-card mb-3">
+            <div class="card-header la-card-head">
+                <div class="la-head-left">
+                    <span class="la-icon-box"><i class="fa fa-circle-info"></i></span>
+                    <span>使用说明</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="la-help-item">
+                    <span class="la-help-icon"><i class="fa fa-database"></i></span>
+                    <div>主表 <code>node</code> / <code>catalog</code> 继续保存默认语言内容，其它语言写入翻译子表 <code>translations</code>。</div>
+                </div>
+                <div class="la-help-item">
+                    <span class="la-help-icon"><i class="fa fa-language"></i></span>
+                    <div>内容编辑页底部提供「多语言翻译」区块，栏目表单里也有多语言名称输入。</div>
+                </div>
+                <div class="la-help-item">
+                    <span class="la-help-icon"><i class="fa fa-link"></i></span>
+                    <div>留空的字段前台可按策略自动回退到默认语言内容，避免空白页面。</div>
+                </div>
+                <div class="la-help-item">
+                    <span class="la-help-icon"><i class="fa fa-sitemap"></i></span>
+                    <div>启用后前台自动输出 <code>hreflang</code> 备用链接，Sitemap 也会带上多语言条目。</div>
+                </div>
+                <div class="la-help-item">
+                    <span class="la-help-icon"><i class="fa fa-circle-exclamation"></i></span>
+                    <div>只启用一个语言时，多语言相关的前缀与重写逻辑关闭，行为与单语言站点一致。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 
-    var saveBtn = document.getElementById('save-languages');
-    if (!saveBtn) {
-        return;
+<script>
+(function ($) {
+    var saving = false;
+
+    function toast(msg, ok) {
+        ZapToast.alert(msg, {bgColor: ok ? bgSuccess : bgDanger, position: Toast_Pos_Center});
     }
 
-    saveBtn.addEventListener('click', function () {
-        var btn = this;
-        var original = btn.innerHTML;
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> 保存中...';
+    function syncCheckedCards() {
+        $('.la-avail-card').each(function () {
+            $(this).toggleClass('is-checked', $(this).find('input[type="checkbox"]').prop('checked'));
+        });
+        $('.la-strategy-group').each(function () {
+            var $group = $(this);
+            $group.find('.la-opt-card').each(function () {
+                var $card = $(this);
+                $card.toggleClass('is-checked', $card.find('input[type="radio"]').prop('checked'));
+            });
+        });
+    }
 
-        var form = new FormData(document.getElementById('languageForm'));
+    syncCheckedCards();
+
+    function submitLanguages() {
+        if (saving) {
+            return;
+        }
+        var $btn = $('#save-languages');
+        if (!$btn.length) {
+            return;
+        }
+
+        saving = true;
+        var original = $btn.html();
+        $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin me-1"></i>保存中...');
+
+        var form = document.getElementById('languageForm');
+        var fd = new FormData(form);
         var payload = new URLSearchParams();
 
-        form.getAll('locales[]').forEach(function (value) {
+        fd.getAll('locales[]').forEach(function (value) {
             payload.append('locales[]', value);
         });
 
-        var checked = document.querySelector('input[name="default_locale"]:checked');
+        var checked = form.querySelector('input[name="default_locale"]:checked');
         if (checked) {
             payload.append('default_locale', checked.value);
         }
 
         ['node_strategy', 'catalog_strategy'].forEach(function (name) {
-            var checked = document.querySelector('input[name="' + name + '"]:checked');
-            payload.append(name, checked ? checked.value : 'fallback');
+            var item = form.querySelector('input[name="' + name + '"]:checked');
+            payload.append(name, item ? item.value : 'fallback');
         });
 
-        var custom = document.getElementById('custom_locale');
-        if (custom && custom.value.trim() !== '') {
-            payload.append('custom_locale', custom.value.trim());
+        var customVal = String($('#custom_locale').val() || '').trim();
+        if (customVal !== '') {
+            payload.append('custom_locale', customVal);
         }
 
-        fetch(window.location.href, {
+        $.ajax({
+            url: window.location.href,
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: payload.toString()
+            dataType: 'json',
+            contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+            data: payload.toString()
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                toast(data.msg || '多语言设置已保存', true);
+                setTimeout(function () { Zap.reload(); }, 500);
+            } else {
+                toast((data && data.msg) ? data.msg : '保存失败', false);
+            }
+        }).fail(function (xhr) {
+            toast('保存请求失败（网络或服务器错误：' + (xhr.status || 'offline') + '）', false);
+        }).always(function () {
+            saving = false;
+            $btn.prop('disabled', false).html(original);
+        });
+    }
+
+    $(document)
+        .off('.langPage')
+        .on('click.langPage', '#languageForm .btn-remove-locale', function () {
+            var $card = $(this).closest('.locale-card');
+            if (!$card.length) {
+                return;
+            }
+            if ($('#enabledLocalesWrap .locale-card').length <= 1) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: '至少保留一个语言',
+                    text: '站点必须保留至少一种已启用语言。',
+                    confirmButtonColor: '#0d6efd'
+                });
+                return;
+            }
+            $card.remove();
+            $('#enabledLocaleCount').text($('#enabledLocalesWrap .locale-card').length + ' 种语言');
         })
-            .then(function (resp) { return resp.json(); })
-            .then(function (data) {
-                if (data.code === 0) {
-                    window.location.reload();
-                } else {
-                    alert(data.msg || '保存失败');
-                }
-            })
-            .catch(function () { alert('网络错误，请重试'); })
-            .finally(function () {
-                btn.disabled = false;
-                btn.innerHTML = original;
+        .on('change.langPage', '#languageForm input[name="default_locale"]', function () {
+            $('#enabledLocalesWrap .locale-card').each(function () {
+                var $item = $(this);
+                var isDefault = $item.find('input[name="default_locale"]').prop('checked');
+                $item.find('.la-default-badge').toggleClass('d-none', !isDefault);
+                $item.find('.btn-remove-locale').toggleClass('d-none', isDefault);
             });
-    });
-});
+        })
+        .on('change.langPage', '.la-avail-check, #languageForm input[name="node_strategy"], #languageForm input[name="catalog_strategy"]', syncCheckedCards)
+        .on('submit.langPage', '#languageForm', function (e) {
+            e.preventDefault();
+            submitLanguages();
+        })
+        .on('click.langPage', '#save-languages', submitLanguages);
+})(jQuery);
 </script>

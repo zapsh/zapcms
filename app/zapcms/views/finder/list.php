@@ -9,84 +9,162 @@ $uploadExtList = '.' . preg_replace('/[\s,]+/', '|.', $uploadExts);
 $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
 ?>
 <form id="zapFinderForm">
-    <div class="row g-2 mb-3 zap-finder-toolbar">
-        <div class="col-12 col-sm-5">
-            <button id="btn-parent" data-bs-toggle="tooltip" title="上一级"
-                    class="btn btn-light"><i class="fa-solid fa-level-up-alt"></i></button>
+    <div class="row g-2 mb-3 zap-finder-toolbar align-items-center">
+        <div class="col-12 col-sm-6 d-flex flex-wrap align-items-center gap-1 zap-finder-actions">
+            <button type="button" id="btn-parent" data-bs-toggle="tooltip" title="上一级"
+                    class="btn btn-sm btn-outline-secondary rounded-pill"><i class="fa-solid fa-level-up-alt"></i></button>
 
-            <button id="btn-refresh" data-bs-toggle="tooltip" title="刷新"
-                    class="btn btn-light"><i class="fa-solid fa-rotate"></i></button>
-            <button type="button" data-bs-toggle="tooltip" title="上传文件" id="btn-upload" class="btn btn-primary"
-                    onclick="document.getElementById('zapUploadFinder').click()">
+            <button type="button" id="btn-refresh" data-bs-toggle="tooltip" title="刷新"
+                    class="btn btn-sm btn-outline-secondary rounded-pill"><i class="fa-solid fa-rotate"></i></button>
+            <button type="button" data-bs-toggle="tooltip" title="上传文件" id="btn-upload" class="btn btn-sm btn-outline-primary rounded-pill">
                 <i class="fa-solid fa-upload"></i></button>
-            <button type="button" data-bs-toggle="tooltip" title="创建目录" id="btn-folder" class="btn btn-light"><i
-                        class="fa-solid fa-folder"></i></button>
-            <button type="button" data-bs-toggle="tooltip" title="重命名" id="btn-rename" class="btn btn-light"><i
+            <button type="button" data-bs-toggle="tooltip" title="创建目录" id="btn-folder" class="btn btn-sm btn-outline-secondary rounded-pill"><i
+                        class="fa-solid fa-folder-plus"></i></button>
+            <button type="button" data-bs-toggle="tooltip" title="重命名" id="btn-rename" class="btn btn-sm btn-outline-secondary rounded-pill"><i
                         class="fa-solid fa-pen"></i></button>
-            <button type="button" data-bs-toggle="tooltip" title="删除" id="btn-delete" class="btn btn-danger"><i
-                        class="fa-regular fa-trash-can"></i></button>
-
+            <button type="button" data-bs-toggle="tooltip" title="删除" id="btn-delete" class="btn btn-sm btn-outline-danger rounded-pill"><i
+                        class="fa-solid fa-trash-can"></i></button>
         </div>
-        <div class="col-12 col-sm-7">
-            <div class="input-group">
+        <div class="col-12 col-sm-6">
+            <div class="input-group input-group-sm zap-finder-search ms-sm-auto">
                 <input type="text" name="search" value="" placeholder="搜索文件" id="input-search" class="form-control">
-                <button type="button" id="button-search" data-bs-toggle="tooltip" title="Search"
-                        class="btn btn-primary"><i
-                            class="fa-solid fa-search"></i></button>
+                <button type="button" id="button-search" data-bs-toggle="tooltip" title="搜索"
+                        class="btn btn-outline-primary"><i
+                            class="fa-solid fa-magnifying-glass"></i></button>
             </div>
         </div>
     </div>
     <div class="finderMkdir mb-3" style="display: none; max-width: 380px;">
-        <div class="input-group">
+        <div class="input-group input-group-sm zap-finder-search">
             <input type="text" name="create-folder" value="" placeholder="文件夹名称" id="input-folder"
                    class="form-control">
-            <button type="button" title="创建文件夹" id="button-create" class="btn btn-primary"><i
-                        class="fa-solid fa-plus-circle"></i></button>
+            <button type="button" title="创建文件夹" id="button-create" class="btn btn-outline-primary"><i
+                        class="fa-solid fa-plus"></i></button>
         </div>
     </div>
     <div class="zap-message mb-2"></div>
     <style>
-        /* 拖拽上传时的视觉反馈（ZAPUploader 通过 id 绑定 dropArea，与 .zapUploader 类解耦，
-           因此这里使用 id 选择器替代被移除的内置 .zapUploader.highlight） */
         #zapFinderFileList.highlight {
-            outline: 2px dashed var(--zap-primary, dodgerblue);
-            outline-offset: -8px;
-            background: rgba(16, 185, 129, 0.05);
+            outline: 2px dashed #0d6efd;
+            outline-offset: -6px;
+            border-radius: .75rem;
+            background: rgba(13, 110, 253, .06);
         }
-        /* 拖拽提示条不允许成为 drop 目标，保证事件落到列表容器 */
-        #zapFinderDropHint { pointer-events: none; }
+        #zapFinderDropHint {
+            pointer-events: none;
+            border: 1px dashed rgba(13, 110, 253, .25);
+            background: rgba(13, 110, 253, .05);
+            border-radius: .65rem;
+            padding: .45rem .75rem;
+            font-size: .78rem;
+            margin-bottom: .85rem !important;
+        }
+        #zapFinderDropHint i { color: #0d6efd; margin-right: .25rem; }
+        #zapFinderForm .zap-progress-bar { background-color: #0d6efd; }
+        #zapFinderForm .progress { background: rgba(13, 110, 253, .1); border-radius: 999px; overflow: hidden; }
         #zapFinderFileList.zap-upload-disabled.highlight {
             outline-color: var(--bs-danger, #dc3545);
             background: rgba(220, 53, 69, 0.05);
         }
-        /* 左侧目录树 + 右侧文件列表 */
+        #zapFinderForm .zap-finder-toolbar .btn {
+            min-width: 30px;
+            height: 30px;
+            padding: 0 .6rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .8rem;
+        }
+        #zapFinderForm .zap-finder-search { max-width: 270px; border-radius: 999px; }
+        #zapFinderForm .zap-finder-search .form-control {
+            border-radius: 999px 0 0 999px !important;
+            background: var(--bs-body-bg);
+            color: var(--bs-body-color);
+            border-color: var(--bs-border-color);
+            box-shadow: none;
+        }
+        #zapFinderForm .zap-finder-search .btn {
+            border-radius: 0 999px 999px 0 !important;
+            border-color: var(--bs-border-color);
+            border-left: 0;
+            background: var(--bs-body-bg);
+            color: #0d6efd;
+            min-width: 34px;
+            padding: 0 .75rem;
+        }
+        #zapFinderForm .zap-finder-search .btn:hover { background: rgba(13, 110, 253, .08); }
+        #zapFinderForm .finderMkdir {
+            background: rgba(13, 110, 253, .05);
+            border: 1px solid rgba(13, 110, 253, .18);
+            border-radius: .85rem;
+            padding: .6rem;
+        }
         .zap-finder-layout { display: flex; align-items: stretch; min-height: 320px; }
         .zap-finder-tree-pane {
-            flex: 0 0 218px; max-width: 218px; padding-right: .5rem;
+            flex: 0 0 218px; max-width: 218px; padding-right: .65rem;
             border-right: 1px solid var(--bs-border-color);
             display: flex; flex-direction: column;
         }
         .zap-finder-tree-head {
             display: flex; align-items: center; justify-content: space-between;
-            font-size: .8rem; font-weight: 600; color: var(--bs-secondary-color);
-            padding: 0 .35rem .5rem;
+            font-size: .8rem; font-weight: 600; color: var(--bs-body-color);
+            padding: .1rem .35rem .6rem;
         }
+        .zap-finder-tree-head i { color: #0d6efd; }
         #zapFinderTree { flex: 1 1 auto; overflow: auto; min-height: 240px; max-height: 430px; padding: 0 .25rem; }
         .zap-finder-main { flex: 1 1 auto; min-width: 0; padding-left: .85rem; }
         #zapFinderFileList { position: relative; }
-        .zap-finder-thumb { min-height: 140px; }
-        .zap-finder-file-item .img-thumbnail { max-width: 100%; }
+        .zap-finder-file-item {
+            background: var(--bs-body-bg);
+            border: 1px solid transparent;
+            border-radius: .75rem;
+            padding-top: .45rem !important;
+            padding-left: .5rem !important;
+            padding-right: .5rem !important;
+            transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+        }
+        .zap-finder-file-item:hover { border-color: rgba(13, 110, 253, .3); }
+        .zap-finder-file-item.is-selected,
+        .zap-finder-file-item:has(.form-check-input:checked) {
+            border-color: rgba(13, 110, 253, .65);
+            background: rgba(13, 110, 253, .07);
+            box-shadow: 0 2px 8px rgba(13, 110, 253, .06);
+        }
+        .zap-finder-thumb {
+            min-height: 128px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bs-tertiary-bg);
+            border: 1px solid var(--bs-border-color);
+            border-radius: .65rem;
+            padding: .5rem;
+            overflow: hidden;
+        }
+        .zap-finder-thumb .dirList { display: flex; align-items: center; justify-content: center; width: 100%; text-decoration: none; }
+        .zap-finder-file-item .img-thumbnail {
+            max-width: 100%;
+            max-height: 112px;
+            object-fit: contain;
+            border-radius: .5rem;
+            background: var(--bs-body-bg);
+            border-color: var(--bs-border-color);
+        }
+        .zap-finder-file-item .zap-finder-icon { font-size: 3.4rem !important; color: #0d6efd; line-height: 1.2; }
+        .zap-finder-file-item .form-check { margin-top: .4rem; margin-bottom: .2rem; }
+        .zap-finder-file-item .form-check-label { font-size: .8rem; color: var(--bs-body-color); cursor: pointer; }
+        .zap-finder-file-item .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
         #zapFinderTree .zf-tree-item {
             display: flex; align-items: center; gap: .35rem;
-            padding: .3rem .4rem; border-radius: .35rem; cursor: pointer;
+            padding: .3rem .4rem; border-radius: .4rem; cursor: pointer;
             user-select: none; white-space: nowrap; font-size: .82rem;
             color: var(--bs-body-color);
             transition: background-color .15s ease, color .15s ease;
         }
         #zapFinderTree .zf-tree-item:hover { background: rgba(13, 110, 253, .07); }
         #zapFinderTree .zf-tree-item.active {
-            background: var(--bs-primary-bg-subtle, #cfe2ff);
-            color: var(--bs-primary); font-weight: 600;
+            background: rgba(13, 110, 253, .11);
+            color: #0d6efd; font-weight: 600;
         }
         #zapFinderTree .zf-tree-item.zf-system .zf-tree-icon { color: var(--bs-secondary-color); }
         #zapFinderTree .zf-tree-toggle { width: .85rem; flex-shrink: 0; text-align: center; font-size: .65rem; color: var(--bs-secondary-color); }
@@ -94,25 +172,45 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
         #zapFinderTree .zf-tree-toggle i.zf-expanded { transform: rotate(90deg); }
         #zapFinderTree .zf-tree-toggle .fa-minus { opacity: .35; font-size: .55rem; }
         #zapFinderTree .zf-tree-icon { width: 1rem; flex-shrink: 0; text-align: center; color: #e8a33d; }
-        #zapFinderTree .zf-tree-item .fa-house { color: #868e96; }
-        #zapFinderTree .zf-tree-item.active .zf-tree-icon { color: var(--bs-primary); }
+        #zapFinderTree .zf-tree-item .fa-house { color: var(--bs-secondary-color); }
+        #zapFinderTree .zf-tree-item.active .zf-tree-icon { color: #0d6efd; }
         #zapFinderTree .zf-tree-badge {
             flex-shrink: 0; min-width: 1.1rem; padding: .12rem .3rem; border-radius: 999px;
-            background: var(--bs-secondary-bg); color: var(--bs-secondary-color);
+            background: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
             font-size: .65rem; line-height: 1; text-align: center;
         }
         #zapFinderTree .zf-tree-children { margin-left: .85rem; padding-left: .3rem; border-left: 1px solid var(--bs-border-color); }
-        /* 右键菜单必须浮在 Bootstrap modal(z-index 1055) 之上 */
-        .zap-finder-ctx { position: fixed !important; z-index: 2000 !important; display: none; min-width: 168px; padding: .35rem 0; }
+        .zap-finder-ctx { position: fixed !important; z-index: 2000 !important; display: none; min-width: 168px; padding: .35rem 0; border-radius: .65rem; }
         .zap-finder-ctx .dropdown-item { display: flex; align-items: center; gap: .55rem; padding: .4rem .85rem; font-size: .85rem; cursor: pointer; }
         .zap-finder-ctx .dropdown-item i { width: 1rem; text-align: center; }
         .zap-finder-ctx .dropdown-item.disabled { opacity: .4; pointer-events: none; }
+
+        #zapFinderDeleteModal .modal-content, #zapFinderRenameModal .modal-content,
+        #zapFinderCtxDeleteModal .modal-content, #zapFinderInputModal .modal-content {
+            border-radius: 1rem !important;
+            border: 1px solid var(--bs-border-color);
+            background: var(--bs-body-bg);
+        }
+        #zapFinderDeleteModal .modal-header, #zapFinderRenameModal .modal-header,
+        #zapFinderCtxDeleteModal .modal-header, #zapFinderInputModal .modal-header { background: var(--bs-body-bg); }
+        #zapFinderDeleteModal .modal-title, #zapFinderRenameModal .modal-title,
+        #zapFinderCtxDeleteModal .modal-title, #zapFinderInputModal .modal-title {
+            font-size: 1rem; font-weight: 600; color: var(--bs-emphasis-color);
+        }
+        #zapFinderDeleteModal .modal-body, #zapFinderRenameModal .modal-body,
+        #zapFinderCtxDeleteModal .modal-body, #zapFinderInputModal .modal-body { color: var(--bs-body-color); }
+        #zapFinderDeleteModal .modal-footer, #zapFinderRenameModal .modal-footer,
+        #zapFinderCtxDeleteModal .modal-footer, #zapFinderInputModal .modal-footer { border-top: 0; }
+        #zapFinderDeleteModal .modal-footer .btn, #zapFinderRenameModal .modal-footer .btn,
+        #zapFinderCtxDeleteModal .modal-footer .btn, #zapFinderInputModal .modal-footer .btn {
+            border-radius: 999px !important;
+            padding-left: .95rem !important;
+            padding-right: .95rem !important;
+        }
         @media (max-width: 767.98px) {
             #zapFinder .modal-dialog { margin: .5rem; max-width: none; }
             #zapFinder .modal-body { padding: .75rem; }
-
-            .zap-finder-toolbar .btn { padding: .3rem .5rem; font-size: .8rem; }
-
+            #zapFinderForm .zap-finder-search { max-width: none; }
             .zap-finder-layout { flex-direction: column; min-height: 0; }
             .zap-finder-tree-pane {
                 flex: 0 0 auto; max-width: none; width: 100%;
@@ -136,7 +234,7 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
         <aside class="zap-finder-tree-pane">
             <div class="zap-finder-tree-head">
                 <span><i class="fa-solid fa-folder-tree me-1"></i>目录</span>
-                <button type="button" id="btn-tree-refresh" class="btn btn-sm btn-light py-0 px-1"
+                <button type="button" id="btn-tree-refresh" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2"
                         title="刷新目录树" data-bs-toggle="tooltip"><i class="fa-solid fa-rotate"></i></button>
             </div>
             <div id="zapFinderTree"></div>
@@ -210,15 +308,21 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
             <i class="fa-solid fa-pen"></i>重命名</button>
         <div class="dropdown-divider"></div>
         <button type="button" class="dropdown-item text-danger" data-act="delete" role="menuitem">
-            <i class="fa-regular fa-trash-can"></i>删除</button>
+            <i class="fa-solid fa-trash-can"></i>删除</button>
         <div class="dropdown-divider"></div>
         <button type="button" class="dropdown-item" data-act="refresh" role="menuitem">
             <i class="fa-solid fa-rotate"></i>刷新</button>
     </div>
     <script>
-        // 媒体库通过 .load() 注入到任意后台页面，部分页面（AJAX 局部加载的编辑页等）
-        // 未在 head 输出 zapuploader.js，导致 ZAPUploader 未定义、拖拽上传失效。
-        // 这里自给自足：确保脚本加载完成后再回调（全局只需加载一次）。
+    (function () {
+        'use strict';
+
+        function escapeHtml(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+                return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch];
+            });
+        }
+
         function ensureZapUploader(cb) {
             if (window.ZAPUploader) { cb(); return; }
             if (window.__zapUploaderLoading) {
@@ -262,6 +366,14 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
         function reloadFileList() {
             openPath(currentPath());
         }
+
+        $('#btn-upload').on('click', function (e) {
+            e.preventDefault();
+            document.getElementById('zapUploadFinder').click();
+        });
+        $('#zapFinderForm').off('change.zapFinderSelect').on('change.zapFinderSelect', 'input[name="finder_item[]"]', function () {
+            $(this).closest('.zap-finder-file-item').toggleClass('is-selected', this.checked);
+        });
 
         $('#btn-refresh').on('click', function (event) {
             event.preventDefault()
@@ -325,6 +437,9 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
                         $('#input-folder').trigger('focus').select();
                     }
                 },
+                error: function () {
+                    ZapToast.alert('创建目录请求失败，请稍后重试', {delay: 2500, bgColor: bgDanger, position: Toast_Pos_Center});
+                },
                 complete: function () {
                     $btn.prop('disabled', false).html(originalHtml);
                 }
@@ -332,136 +447,130 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
         })
 
         $('#btn-delete').on('click', function (e) {
+            e.preventDefault();
             const $checked = $('#zapFinderForm input[name="finder_item[]"]:checked');
             const count = $checked.length;
             if (count === 0) {
-                ZapToast.alert('请先勾选要删除的文件或目录', {bgColor: bgWarning});
+                ZapToast.alert('请先勾选要删除的文件或目录', {bgColor: bgWarning, position: Toast_Pos_Center});
                 return;
             }
-            // 统计文件/目录数量，让确认提示更明确
             const dirCount = $checked.closest('.col').has('a[data-type="dir"]').length;
             const fileCount = count - dirCount;
             const parts = [];
             if (fileCount > 0) parts.push(fileCount + ' 个文件');
             if (dirCount > 0) parts.push(dirCount + ' 个目录');
 
-            // replaced=true：每次重建弹窗，确保按钮回调绑定最新内容
-            ZapModal.create({
+            const m = ZapModal.create({
                 id: 'zapFinderDeleteModal',
                 title: '确认删除',
-                dialog_class: 'modal-dialog-centered modal-sm',
-                header_class: 'bg-danger text-white',
-                content: `<div class="text-center">
+                dialog_class: 'modal-dialog-centered modal-dialog-scrollable',
+                header_class: 'border-bottom-0 pt-4 pb-0 px-4',
+                body_class: 'px-4 pt-2 pb-3',
+                content: `<div class="text-center py-2">
                     <p class="mb-2">确定删除选中的 <b>${count}</b> 项（${parts.join('、')}）？</p>
                     <span class="text-danger">此操作不可恢复！</span>
                 </div>`,
                 buttons: [
-                    {title: '取消', class: 'btn-secondary', close: true},
-                    {title: '删除', class: 'btn-danger'}
+                    {title: '取消', class: 'btn-outline-secondary', close: true},
+                    {title: '确认删除', class: 'btn-danger'}
                 ],
                 btn2: function (event) {
-                    const $modalBtn = $(event.target).closest('button');
+                    const $modalBtn = $(event.currentTarget).closest('button');
                     const $outerBtn = $('#btn-delete');
-                    // 弹窗内删除按钮与顶部删除按钮都进入 loading 状态，防止重复提交
                     const originalHtml = $modalBtn.html();
-                    $modalBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>删除中...');
+                    $modalBtn.prop('disabled', true).text('删除中...');
                     $outerBtn.prop('disabled', true);
                     $.ajax({
                         url: '<?php echo url_action('Finder@delete'); ?>',
                         method: 'post',
                         data: $('#zapFinderForm').serialize(),
-                        dataType: 'json',
-                        success: function (data) {
-                            const isOk = data && data.code === 0;
-                            try {
-                                ZapToast.alert(data && data.msg ? data.msg : (isOk ? '删除成功' : '删除失败'), {
-                                    delay: 2500,
-                                    bgColor: isOk ? bgSuccess : bgDanger
-                                });
-                            } catch (err) { /* 提示失败不影响刷新流程 */ }
-                            if (isOk) {
-                                reloadFileList();
-                                const modalEl = document.getElementById('zapFinderDeleteModal');
-                                if (modalEl && bootstrap.Modal.getInstance(modalEl)) {
-                                    bootstrap.Modal.getInstance(modalEl).hide();
-                                }
-                            }
-                        },
-                        complete: function () {
-                            $modalBtn.prop('disabled', false).html(originalHtml);
-                            $outerBtn.prop('disabled', false);
+                        dataType: 'json'
+                    }).done(function (data) {
+                        const isOk = !!(data && data.code === 0);
+                        finderToast(data);
+                        if (isOk) {
+                            m.hide();
+                            reloadFileList();
+                            reloadFinderTree();
                         }
+                    }).fail(function () {
+                        finderToast(null);
+                    }).always(function () {
+                        $modalBtn.prop('disabled', false).html(originalHtml);
+                        $outerBtn.prop('disabled', false);
                     });
                 }
-            }, true).show();
-        })
+            }, true);
+            m.show();
+        });
         $('#btn-rename').on('click', function (e) {
+            e.preventDefault();
             const $checked = $('#zapFinderForm input[name="finder_item[]"]:checked');
             if ($checked.length === 0) {
-                ZapToast.alert('请先勾选要重命名的文件或目录', {delay: 2500, bgColor: bgWarning});
+                ZapToast.alert('请先勾选要重命名的文件或目录', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                 return;
             }
             if ($checked.length > 1) {
-                ZapToast.alert('每次只能重命名一个文件或目录', {delay: 2500, bgColor: bgWarning});
+                ZapToast.alert('每次只能重命名一个文件或目录', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                 return;
             }
-            const oldName = $checked.val();
-            ZapModal.create({
+            const oldName = String($checked.val());
+            const m = ZapModal.create({
                 id: 'zapFinderRenameModal',
                 title: '重命名',
-                dialog_class: 'modal-dialog-centered modal-sm',
-                header_class: 'bg-primary text-white',
+                dialog_class: 'modal-dialog-centered modal-dialog-scrollable',
+                header_class: 'border-bottom-0 pt-4 pb-0 px-4',
+                body_class: 'px-4 pt-2 pb-3',
                 content: `
-                    <input type="text" class="form-control" id="input-rename" value="${oldName.replace(/"/g, '&quot;')}" placeholder="输入新名称">
-                    <div class="form-text mt-2">原名称：<code>${oldName.replace(/"/g, '&quot;')}</code></div>
+                    <input type="text" class="form-control rounded-3" id="input-rename" value="${escapeHtml(oldName)}" placeholder="输入新名称">
+                    <div class="form-text mt-2">原名称：<code>${escapeHtml(oldName)}</code></div>
                 `,
                 buttons: [
-                    {title: '取消', class: 'btn-secondary', close: true},
+                    {title: '取消', class: 'btn-outline-secondary', close: true},
                     {title: '保存', class: 'btn-primary'}
                 ],
                 btn2: function (event) {
-                    const $modalBtn = $(event.target).closest('button');
+                    const $modalBtn = $(event.currentTarget).closest('button');
                     const newName = $.trim($('#input-rename').val());
                     if (newName === '') {
-                        ZapToast.alert('请输入新名称', {delay: 2500, bgColor: bgWarning});
+                        ZapToast.alert('请输入新名称', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                         $('#input-rename').trigger('focus');
                         return;
                     }
                     if (/[\/\\:*?"<>|]/.test(newName)) {
-                        ZapToast.alert('名称不能包含 \\ / : * ? " < > | 等字符', {delay: 2500, bgColor: bgWarning});
+                        ZapToast.alert('名称不能包含 \\ / : * ? " < > | 等字符', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                         $('#input-rename').trigger('focus').select();
                         return;
                     }
                     const originalHtml = $modalBtn.html();
-                    $modalBtn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>保存中...');
+                    $modalBtn.prop('disabled', true).text('保存中...');
                     $.ajax({
                         url: '<?php echo url_action('Finder@rename'); ?>',
                         method: 'post',
                         data: {old_name: oldName, new_name: newName, path: $('#cur-path').val()},
-                        dataType: 'json',
-                        success: function (data) {
-                            const isOk = data && data.code === 0;
-                            try {
-                                ZapToast.alert(data && data.msg ? data.msg : (isOk ? '重命名成功' : '重命名失败'), {
-                                    delay: 2500,
-                                    bgColor: isOk ? bgSuccess : bgDanger
-                                });
-                            } catch (err) { /* 提示失败不影响刷新流程 */ }
-                            if (isOk) {
-                                reloadFileList();
-                                const modalEl = document.getElementById('zapFinderRenameModal');
-                                if (modalEl && bootstrap.Modal.getInstance(modalEl)) {
-                                    bootstrap.Modal.getInstance(modalEl).hide();
-                                }
-                            }
-                        },
-                        complete: function () {
-                            $modalBtn.prop('disabled', false).html(originalHtml);
+                        dataType: 'json'
+                    }).done(function (data) {
+                        const isOk = !!(data && data.code === 0);
+                        finderToast(data);
+                        if (isOk) {
+                            m.hide();
+                            reloadFileList();
+                            reloadFinderTree();
                         }
+                    }).fail(function () {
+                        finderToast(null);
+                    }).always(function () {
+                        $modalBtn.prop('disabled', false).html(originalHtml);
                     });
                 }
-            }, true).show();
-            // 弹窗显示后聚焦并选中输入框（去掉扩展名部分，方便直接改名）
+            }, true);
+            m.show();
+            $('#zapFinderRenameModal').off('keydown.zfEnter').on('keydown.zfEnter', '#input-rename', function (ev) {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    $('#zapFinderRenameModal .modal-footer [data-index="2"]').trigger('click');
+                }
+            });
             setTimeout(function () {
                 const $input = $('#input-rename');
                 if ($input.length) {
@@ -771,11 +880,14 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
 
         function finderToast(data) {
             const ok = !!(data && data.code === 0);
+            const msg = data && data.msg
+                ? data.msg
+                : (ok ? '操作成功' : (data ? '操作失败' : '请求失败，请检查网络后重试'));
             try {
-                ZapToast.alert(data && data.msg ? data.msg : (ok ? '操作成功' : '操作失败'), {
-                    delay: 2500, bgColor: ok ? bgSuccess : bgDanger
+                ZapToast.alert(msg, {
+                    delay: 2500, bgColor: ok ? bgSuccess : bgDanger, position: Toast_Pos_Center
                 });
-            } catch (err) { /* 提示失败不影响后续刷新 */ }
+            } catch (err) { /* toast failure must not block refresh */ }
             return ok;
         }
 
@@ -783,115 +895,133 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
             return !!nodePath && (path === nodePath || path.indexOf(nodePath + '/') === 0);
         }
 
-        function finderPrompt(title, value, okText, onOk) {
+        function finderPrompt(title, value, okText, onRequest) {
             const id = 'zapFinderInputModal';
-            const inputHtml = $('<input>', {
-                type: 'text', 'class': 'form-control', id: id + '-input', value: value || ''
-            })[0].outerHTML;
-            ZapModal.create({
+            const $input = $('<input>', {
+                type: 'text', 'class': 'form-control rounded-3', id: id + '-input', value: value || ''
+            });
+            const m = ZapModal.create({
                 id: id,
                 title: title,
-                dialog_class: 'modal-dialog-centered modal-sm',
-                header_class: 'bg-primary text-white',
-                content: inputHtml + '<div class="form-text mt-2">名称不能包含 \\ / : * ? " &lt; &gt; |</div>',
-                buttons: [{title: '取消', class: 'btn-secondary', close: true}, {title: okText, class: 'btn-primary'}],
-                btn2: function () {
+                dialog_class: 'modal-dialog-centered modal-dialog-scrollable',
+                header_class: 'border-bottom-0 pt-4 pb-0 px-4',
+                body_class: 'px-4 pt-2 pb-3',
+                content: $input[0].outerHTML + '<div class="form-text mt-2">名称不能包含 \\ / : * ? " &lt; &gt; |</div>',
+                buttons: [{title: '取消', class: 'btn-outline-secondary', close: true}, {title: okText, class: 'btn-primary'}],
+                btn2: function (event) {
                     const v = $.trim($('#' + id + '-input').val());
                     if (v === '') {
-                        ZapToast.alert('名称不能为空', {delay: 2500, bgColor: bgWarning});
+                        ZapToast.alert('名称不能为空', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                         return;
                     }
                     if (/[\/\\:*?"<>|]/.test(v)) {
-                        ZapToast.alert('名称包含非法字符 \\ / : * ? " < > |', {delay: 2500, bgColor: bgWarning});
+                        ZapToast.alert('名称包含非法字符 \\ / : * ? " < > |', {delay: 2500, bgColor: bgWarning, position: Toast_Pos_Center});
                         return;
                     }
-                    const modalEl = document.getElementById(id);
-                    if (modalEl && bootstrap.Modal.getInstance(modalEl)) {
-                        bootstrap.Modal.getInstance(modalEl).hide();
+                    const $btn = $(event.currentTarget).closest('button');
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).text('提交中...');
+                    const req = onRequest(v, function () { m.hide(); });
+                    if (req && typeof req.always === 'function') {
+                        req.always(function () { $btn.prop('disabled', false).html(originalHtml); });
+                    } else {
+                        $btn.prop('disabled', false).html(originalHtml);
                     }
-                    onOk(v);
                 }
-            }, true).show();
+            }, true);
+            m.show();
+            $('#' + id).off('keydown.zfEnter').on('keydown.zfEnter', '#' + id + '-input', function (ev) {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    $('#' + id + ' .modal-footer [data-index="2"]').trigger('click');
+                }
+            });
             setTimeout(function () {
                 $('#' + id + '-input').trigger('focus').select();
             }, 200);
         }
 
         function finderCreateDir(dir) {
-            finderPrompt('新建目录', '', '创建', function (name) {
-                $.ajax({
+            finderPrompt('新建目录', '', '创建', function (name, closeModal) {
+                return $.ajax({
                     url: FinderApi.createDir, method: 'post',
-                    data: {dir_name: name, path: dir}, dataType: 'json',
-                    success: function (res) {
-                        if (!finderToast(res)) return;
-                        finderExpandAncestors(dir || '');
-                        reloadFinderTree();
-                        if ((dir || '') === currentPath()) reloadFileList();
-                    }
+                    data: {dir_name: name, path: dir}, dataType: 'json'
+                }).done(function (res) {
+                    if (!finderToast(res)) return;
+                    closeModal();
+                    finderExpandAncestors(dir || '');
+                    reloadFinderTree();
+                    if ((dir || '') === currentPath()) reloadFileList();
+                }).fail(function () {
+                    finderToast(null);
                 });
             });
         }
 
         function finderRenameItem(t) {
-            finderPrompt('重命名', t.name, '保存', function (name) {
-                $.ajax({
+            finderPrompt('重命名', t.name, '保存', function (name, closeModal) {
+                return $.ajax({
                     url: FinderApi.rename, method: 'post',
-                    data: {old_name: t.name, new_name: name, path: t.dir}, dataType: 'json',
-                    success: function (res) {
-                        if (!finderToast(res)) return;
-                        const cur = currentPath();
-                        if (t.isDir && finderPathInside(cur, t.nodePath)) {
-                            // 当前所在目录（或其祖先）被改名，跳转到改名后的路径
-                            const rest = cur.substring(t.nodePath.length);
-                            const nextPath = (t.dir ? t.dir + '/' : '') + name + rest;
-                            finderExpandAncestors(nextPath);
-                            reloadFinderTree();
-                            openPath(nextPath);
-                        } else {
-                            finderExpandAncestors(t.dir || '');
-                            reloadFinderTree();
-                            reloadFileList();
-                        }
+                    data: {old_name: t.name, new_name: name, path: t.dir}, dataType: 'json'
+                }).done(function (res) {
+                    if (!finderToast(res)) return;
+                    closeModal();
+                    const cur = currentPath();
+                    if (t.isDir && finderPathInside(cur, t.nodePath)) {
+                        const rest = cur.substring(t.nodePath.length);
+                        const nextPath = (t.dir ? t.dir + '/' : '') + name + rest;
+                        finderExpandAncestors(nextPath);
+                        reloadFinderTree();
+                        openPath(nextPath);
+                    } else {
+                        finderExpandAncestors(t.dir || '');
+                        reloadFinderTree();
+                        reloadFileList();
                     }
+                }).fail(function () {
+                    finderToast(null);
                 });
             });
         }
 
         function finderDeleteItem(t) {
             const id = 'zapFinderCtxDeleteModal';
-            ZapModal.create({
+            const m = ZapModal.create({
                 id: id, title: '确认删除',
-                dialog_class: 'modal-dialog-centered modal-sm',
-                header_class: 'bg-danger text-white',
-                content: '<div class="text-center"><p class="mb-2">确定删除 <b class="zf-del-name"></b>？</p>' +
+                dialog_class: 'modal-dialog-centered modal-dialog-scrollable',
+                header_class: 'border-bottom-0 pt-4 pb-0 px-4',
+                body_class: 'px-4 pt-2 pb-3',
+                content: '<div class="text-center py-2"><p class="mb-2">确定删除 <b class="zf-del-name"></b>？</p>' +
                     '<span class="text-danger">此操作不可恢复！目录会被递归删除。</span></div>',
-                buttons: [{title: '取消', class: 'btn-secondary', close: true}, {title: '删除', class: 'btn-danger'}],
-                btn2: function () {
-                    const modalEl = document.getElementById(id);
-                    if (modalEl && bootstrap.Modal.getInstance(modalEl)) {
-                        bootstrap.Modal.getInstance(modalEl).hide();
-                    }
+                buttons: [{title: '取消', class: 'btn-outline-secondary', close: true}, {title: '确认删除', class: 'btn-danger'}],
+                btn2: function (event) {
+                    const $btn = $(event.currentTarget).closest('button');
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).text('删除中...');
                     $.ajax({
                         url: FinderApi.remove, method: 'post',
-                        // 后端 req()->post('finder_item') 按数组读取
-                        data: {path: t.dir, 'finder_item[]': t.name}, dataType: 'json',
-                        success: function (res) {
-                            if (!finderToast(res)) return;
-                            const cur = currentPath();
-                            if (t.isDir && finderPathInside(cur, t.nodePath)) {
-                                // 当前所在目录（或其祖先）被删除，退回父目录
-                                finderExpandAncestors(t.dir || '');
-                                reloadFinderTree();
-                                openPath(t.dir || '');
-                            } else {
-                                finderExpandAncestors(t.dir || '');
-                                reloadFinderTree();
-                                reloadFileList();
-                            }
+                        data: {path: t.dir, 'finder_item[]': t.name}, dataType: 'json'
+                    }).done(function (res) {
+                        if (!finderToast(res)) return;
+                        m.hide();
+                        const cur = currentPath();
+                        if (t.isDir && finderPathInside(cur, t.nodePath)) {
+                            finderExpandAncestors(t.dir || '');
+                            reloadFinderTree();
+                            openPath(t.dir || '');
+                        } else {
+                            finderExpandAncestors(t.dir || '');
+                            reloadFinderTree();
+                            reloadFileList();
                         }
+                    }).fail(function () {
+                        finderToast(null);
+                    }).always(function () {
+                        $btn.prop('disabled', false).html(originalHtml);
                     });
                 }
-            }, true).show();
+            }, true);
+            m.show();
             $('#' + id + ' .zf-del-name').text(t.name);
         }
 
@@ -946,11 +1076,13 @@ $uploadMaxSize = max(1, (int)option('upload.max_size', 20));
                     progressBar.css('width',percent + '%');
                     if(percent === 100){
                         reloadFileList();
+                        reloadFinderTree();
                     }
                 }
             });
         });
 
+    })();
     </script>
-    <?php } ?>
 </form>
+    <?php } ?>

@@ -17,9 +17,16 @@ use zap\view\View;
  */
 class MenuLocationController extends AdminController
 {
+    protected string $permKey = 'admin_menu_24';
+
     public function index()
     {
+        $this->requirePerm('view', '查看');
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
         $data = [];
+        $data['can_edit'] = $super || $rbac->check($this->permKey, 'edit');
+        $data['can_delete'] = $super || $rbac->check($this->permKey, 'delete');
         $data['locations'] = MenuLocation::instance()->all();
         $data['menus']     = Menu::instance()->all();
 
@@ -53,11 +60,12 @@ class MenuLocationController extends AdminController
         }
         $data['active_tab'] = $tab;
 
-        $data['page_title'] = '菜单';
+        $data['page_title'] = '菜单管理';
+        $data['page_subtitle'] = '创建导航菜单、拖拽调整层级，并分配到主题显示位置';
         $data['breadcrumbs'] = [
             ['title' => '控制台', 'url' => url_action('Index')],
-            ['title' => '外观'],
-            ['title' => '菜单'],
+            ['title' => '外观', 'url' => url_action('Theme')],
+            ['title' => '菜单管理'],
         ];
         View::render('menu_location.index', $data);
     }
@@ -80,6 +88,7 @@ class MenuLocationController extends AdminController
 
     public function form()
     {
+        $this->requirePerm('edit', '编辑');
         $id = intval(Request::get('id', 0));
         $data['location'] = $id ? MenuLocation::instance()->get($id) : [];
         View::render('menu_location.form', $data);
@@ -90,12 +99,14 @@ class MenuLocationController extends AdminController
      */
     public function listFragment()
     {
+        $this->requirePerm('view', '查看');
         $data['locations'] = MenuLocation::instance()->all();
         View::render('menu_location._list', $data);
     }
 
     public function save()
     {
+        $this->requirePerm('edit', '编辑');
         $id          = intval(Request::post('id', 0));
         $title       = trim((string) Request::post('title', ''));
         $key         = trim((string) Request::post('key', ''));
@@ -141,6 +152,7 @@ class MenuLocationController extends AdminController
 
     public function remove()
     {
+        $this->requirePerm('delete', '删除');
         $id  = intval(Request::post('id', 0));
         $row = MenuLocation::instance()->get($id);
         if (empty($row)) {
@@ -161,6 +173,7 @@ class MenuLocationController extends AdminController
      */
     public function builder()
     {
+        $this->requirePerm('view', '查看');
         $menuId = intval(Request::get('menu_id', 0));
         $key    = trim((string) Request::get('key', ''));
         if ($menuId <= 0 && $key === '') {
@@ -229,6 +242,7 @@ class MenuLocationController extends AdminController
      */
     public function saveItem()
     {
+        $this->requirePerm('edit', '编辑');
         $id     = intval(Request::post('id', 0));
         $menuId = intval(Request::post('menu_id', 0));
         if ($menuId <= 0) {
@@ -335,6 +349,7 @@ class MenuLocationController extends AdminController
      */
     public function saveMenu()
     {
+        $this->requirePerm('edit', '编辑');
         $id    = intval(Request::post('id', 0));
         $title = trim((string) Request::post('title', ''));
         if ($title === '') {
@@ -364,6 +379,7 @@ class MenuLocationController extends AdminController
      */
     public function deleteMenu()
     {
+        $this->requirePerm('delete', '删除');
         $id = intval(Request::post('id', 0));
         $menu = Menu::instance()->get($id);
         if (empty($menu)) {
@@ -380,6 +396,7 @@ class MenuLocationController extends AdminController
      */
     public function assign()
     {
+        $this->requirePerm('edit', '编辑');
         $locationId = intval(Request::post('location_id', 0));
         $menuId     = intval(Request::post('menu_id', 0));
         $loc = MenuLocation::instance()->get($locationId);
@@ -401,6 +418,7 @@ class MenuLocationController extends AdminController
      */
     public function removeItem()
     {
+        $this->requirePerm('delete', '删除');
         $id = intval(Request::post('id', 0));
         if ($id <= 0) {
             Response::json(['code' => 1, 'msg' => '参数错误']);
@@ -420,6 +438,7 @@ class MenuLocationController extends AdminController
      */
     public function reorderItems()
     {
+        $this->requirePerm('edit', '编辑');
         $raw = Request::post('items', []);
         if (!is_array($raw)) {
             Response::json(['code' => 1, 'msg' => '参数错误']);

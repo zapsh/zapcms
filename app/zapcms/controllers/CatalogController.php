@@ -4,7 +4,6 @@ namespace zapcms\controllers;
 
 use zapcms\controllers\AdminController;
 use zapcms\models\AdminLog;
-use zapcms\models\Node;
 use zapcms\services\Catalog;
 use zapcms\services\Locale;
 use zapcms\services\MenuItem;
@@ -27,16 +26,22 @@ class CatalogController extends AdminController
 
     function index(){
         $this->requirePerm('view', '查看');
+        $rbac = app()->rbac;
         $data = [];
         $menu = Catalog::instance();
         $data['menu'] = $menu;
         $data['catalog_count'] = DB::table('node')->where('node_type', 'category')->count();
+        $data['can_add'] = $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'add');
+        $data['can_edit'] = $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'edit');
+        $data['can_delete'] = $rbac->isSuperAdmin() || $rbac->check($this->permKey, 'delete');
         $page_title = '栏目管理';
         $breadcrumbs = [
             ['title' => '控制台', 'url' => url_action('Index')],
+            ['title' => '内容管理', 'url' => url_action('Node')],
             ['title' => '栏目管理'],
         ];
         $data['page_title'] = $page_title;
+        $data['page_subtitle'] = '维护栏目层级、名称与排序，点击右侧图标编辑详细设置';
         $data['breadcrumbs'] = $breadcrumbs;
         View::render("catalog.index",$data);
     }
@@ -45,35 +50,86 @@ class CatalogController extends AdminController
     {
         $this->requirePerm('edit', '编辑');
         $catalog = Request::post('catalog',[]);
-        $titleChanged = false;
-        foreach ($catalog as $id=>$row){
-            DB::update('catalog',$row,['id'=>$id]);
-            // 栏目与 node 双表同 id：标题变更须同步 node 表（前台 SEO/标题读 node），
-            // 否则会出现“菜单回退标题已改、前台栏目标题未改”的双表漂移
-            if (isset($row['title'])) {
-                Node::updateAll(['title' => $row['title'], 'update_time' => time()], ['id' => (int) $id]);
-                $titleChanged = true;
-            }
+        if (!is_array($catalog) || empty($catalog)) {
+            Response::json(['code'=>1,'msg'=>'没有需要保存的修改']);
+            return;
         }
-        if ($titleChanged) {
-            // 栏目标题变化影响菜单回退显示，清菜单缓存（与 saveCatalog 保持一致）
-            MenuItem::instance()->clearMenuCache();
+
+        DB::beginTransaction();
+        try {
+            $changed = 0;
+            foreach ($catalog as $id=>$row){
+                $id = (int)$id;
+                if ($id <= 0 || !is_array($row)) {
+                    continue;
+                }
+                $data = [];
+                if (isset($row['title'])) {
+                    $title = trim((string)$row['title']);
+                    if ($title === '') {
+                        throw new \RuntimeException('栏目名称不能为空');
+                    }
+                    $data['title'] = $title;
+                }
+                if (isset($row['sort_order'])) {
+                    $data['sort_order'] = (int)$row['sort_order'];
+                }
+                if ($data) {
+                    $data['update_time'] = time();
+                    DB::table('node')->where('id', $id)->where('node_type', 'category')->update($data);
+                    $changed++;
+                }
+            }
+            DB::commit();
+            if ($changed > 0) {
+                MenuItem::instance()->clearMenuCache();
+                AdminLog::info(AdminLog::CATEGORY_CONTENT, '批量保存栏目', '共 ' . $changed . ' 个栏目');
+            }
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Response::json(['code'=>1,'msg'=>'保存失败：' . $e->getMessage()]);
+            return;
         }
         Response::json(['code'=>0,'msg'=>'保存成功']);
     }
 
     public function saveCatalog(){
-        $this->requirePerm('edit');
-        $catalog = Request::post('catalog',[]);
+        $rawCatalog = Request::post('catalog',[]);
+        if (!is_array($rawCatalog)) {
+            Response::json(['code' => 1, 'msg' => '参数错误']);
+            return;
+        }
         $catalogId = intval(Request::post('catalog_id',0));
         $this->requirePerm($catalogId ? 'edit' : 'add', $catalogId ? '编辑' : '新增');
-        $catalog['slug'] = SlugHelper::generate(empty($catalog['slug']) ? $catalog['title'] : $catalog['slug']);
 
-        // 列表显示样式单独存 node_meta，不能混进 catalog（node 表）字段
-        $listStyle = trim((string) ($catalog['list_style'] ?? ''));
-        $listStyleMixedMode = trim((string) ($catalog['list_style_mixed_mode'] ?? 'image'));
-        $listStyleMixedFeature = trim((string) ($catalog['list_style_mixed_feature'] ?? 'on'));
-        unset($catalog['list_style'], $catalog['list_style_mixed_mode'], $catalog['list_style_mixed_feature']);
+        $title = trim((string)($rawCatalog['title'] ?? ''));
+        if ($title === '') {
+            Response::json(['code' => 1, 'msg' => '请填写栏目名称']);
+            return;
+        }
+
+        $listStyle = trim((string) ($rawCatalog['list_style'] ?? ''));
+        $listStyleMixedMode = trim((string) ($rawCatalog['list_style_mixed_mode'] ?? 'image'));
+        $listStyleMixedFeature = trim((string) ($rawCatalog['list_style_mixed_feature'] ?? 'on'));
+
+        $catalog = array_intersect_key($rawCatalog, array_flip([
+            'title', 'slug', 'pid', 'sort_order', 'node_type',
+        ]));
+        $catalog['title'] = $title;
+        $pid = (int)($catalog['pid'] ?? 0);
+        if ($catalogId > 0 && $pid === $catalogId) {
+            Response::json(['code' => 1, 'msg' => '上级栏目不能选择自己']);
+            return;
+        }
+        $catalog['slug'] = SlugHelper::generate(!empty($catalog['slug']) ? $catalog['slug'] : $catalog['title']);
+        if ($catalogId > 0) {
+            $catalog['update_time'] = time();
+        }
+
+        // 列表显示样式单独存 node_meta，从原始提交读取（白名单过滤前的参数）
+        $listStyle = trim((string) ($rawCatalog['list_style'] ?? ''));
+        $listStyleMixedMode = trim((string) ($rawCatalog['list_style_mixed_mode'] ?? 'image'));
+        $listStyleMixedFeature = trim((string) ($rawCatalog['list_style_mixed_feature'] ?? 'on'));
 
         $menu = Catalog::instance();
         $cid = 0;
@@ -135,7 +191,7 @@ class CatalogController extends AdminController
      */
     public function quickCreate()
     {
-        $this->requirePerm('edit', '新增');
+        $this->requirePerm('add', '新增');
         $title = trim((string) Request::post('title', ''));
         if ($title === '') {
             Response::json(['code' => 1, 'msg' => '请填写分区名称']);
@@ -252,9 +308,9 @@ class CatalogController extends AdminController
 
     public function form()
     {
-        $this->requirePerm('view', '查看');
         $data['pid'] = intval(Request::get('pid',0));
         $data['cid'] = intval(Request::get('cid',0));
+        $this->requirePerm($data['cid'] > 0 ? 'edit' : 'add', $data['cid'] > 0 ? '编辑' : '新增');
         if($data['pid']){
             $data['parent'] = Catalog::instance()->get($data['pid']);
         }

@@ -4,10 +4,9 @@ use zapcms\support\Asset;
 use zap\facades\Url;
 
 Asset::library('jqueryvalidation');
-!IS_AJAX && $this->layout('layouts/common');
+IS_AJAX !== true && $this->layout('layouts/common');
 
-$this->view->page_title = '系统设置';
-$this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配置 & 短信配置 & 文件上传 & 系统 & 缓存';
+$canEdit = !empty($can_edit);
 /**
  * @var array $options
  * @var array $server
@@ -16,73 +15,99 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
 ?>
 
 <style>
-.provider-toggle { justify-content: space-between; }
-.provider-toggle[aria-expanded="true"] .chevron { transform: rotate(180deg); }
-.provider-toggle .chevron { transition: transform .2s ease; }
-.provider-block { scroll-margin-top: 80px; }
+.app-main > .app-content-header { padding: 1rem 1rem .75rem !important; border-bottom: 0 !important; margin-bottom: 0 !important; background: transparent !important; }
+.app-main > .app-content-header h1 { font-weight: 600; font-size: 1.12rem !important; color: var(--bs-emphasis-color); }
+.app-main > .app-content-header .page-subtitle { font-size: .8rem; color: var(--bs-secondary-color); }
+.app-main > .app-content-header .breadcrumb { font-size: .78rem; margin-bottom: 0; }
+.app-main > .app-content-header .breadcrumb a { color: var(--bs-secondary-color); text-decoration: none; }
+.app-main > .app-content-header .breadcrumb a:hover { color: #0d6efd; }
+.app-main > .app-content-header .breadcrumb-item.active { color: var(--bs-secondary-color); }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+
+.settings-card.card { border: 1px solid var(--bs-border-color) !important; border-radius: .85rem; box-shadow: 0 2px 10px rgba(15,23,42,.035); background: var(--bs-body-bg); overflow: hidden; }
+.settings-card-header { background: var(--bs-body-bg); border-bottom: 0 !important; padding: .9rem 1rem .4rem; }
+.settings-card-header::before, .settings-card-header::after { content: none !important; display: none !important; }
+.settings-tabs { gap: .35rem; }
+.settings-tabs .nav-link { border-radius: 999px; font-size: .83rem; font-weight: 500; color: var(--bs-body-color); padding: .45rem .9rem; transition: background-color .18s ease, color .18s ease; }
+.settings-tabs .nav-link:hover { background: rgba(13,110,253,.06); color: #0d6efd; }
+.settings-tabs .nav-link.active { background: rgba(13,110,253,.1) !important; color: #0d6efd !important; }
+.settings-card .tab-content { background: var(--bs-body-bg); }
+#zapForm .form-label { font-size: .85rem; font-weight: 500; color: var(--bs-body-color); }
+#zapForm .form-control, #zapForm .form-select { border-radius: .5rem; border-color: var(--bs-border-color); background-color: var(--bs-body-bg); color: var(--bs-body-color); }
+#zapForm .input-group-text { border-radius: .5rem; border-color: var(--bs-border-color); background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
+#zapForm .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+#zapForm .form-check.form-switch .form-check-input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+.settings-footer { background: var(--bs-body-bg) !important; border-top: 1px solid var(--bs-border-color) !important; border-radius: 0 0 .85rem .85rem; padding: .85rem 1rem; }
+.soft-note { background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); border-radius: .75rem; color: var(--bs-body-color); }
+#zapForm .alert-info { background: rgba(13,110,253,.06); border: 1px solid rgba(13,110,253,.16); color: var(--bs-body-color); border-radius: .75rem; }
+.inner-panel { border: 1px solid var(--bs-border-color); border-radius: .75rem; background: var(--bs-tertiary-bg); padding: .85rem; }
+.provider-block { border: 1px solid var(--bs-border-color) !important; border-radius: .75rem; background: var(--bs-body-bg); margin-bottom: .85rem; overflow: hidden; scroll-margin-top: 80px; transition: border-color .2s ease, box-shadow .2s ease; }
+.provider-block.is-default { border-color: rgba(13,110,253,.45) !important; box-shadow: 0 0 0 3px rgba(13,110,253,.06); }
+.provider-head { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; padding: .75rem 1rem; cursor: pointer; font-size: .88rem; font-weight: 600; color: var(--bs-body-color); user-select: none; background: var(--bs-tertiary-bg); }
+.provider-block.is-open .provider-head { border-bottom: 1px solid var(--bs-border-color); }
+.provider-head .chevron { transition: transform .2s ease; font-size: .78rem; color: var(--bs-secondary-color); }
+.provider-block.is-open .provider-head .chevron { transform: rotate(180deg); color: #0d6efd; }
+#zapForm .provider-body { display: none; padding: .85rem 1rem; margin-bottom: 0; }
+#zapForm .provider-block.is-open .provider-body { display: flex; }
+#zapForm .provider-block .badge { border-radius: 999px; font-weight: 500; }
 </style>
 
-<form id="zapForm">
-
-
+<form id="zapForm" onsubmit="return false;">
     <div class="row g-3">
         <div class="col-12">
-            <div class="card card-outline">
-                <div class="card-header d-flex align-items-center ps-3 pt-0 pb-0 pe-0">
-                    <ul class="nav nav-underline me-auto" role="tablist">
-                        <li class="nav-item">
+            <div class="card settings-card">
+                <div class="card-header settings-card-header">
+                    <ul class="nav nav-pills settings-tabs flex-wrap me-auto" role="tablist">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="general-tab" data-bs-toggle="tab"
                                     data-bs-target="#general-tab-pane" type="button" role="tab"
                                     aria-controls="general-tab-pane" aria-selected="true">
-                                <i class="fa fa-cog me-1"></i>站点设置
+                                <i class="fa-solid fa-sliders me-1"></i>站点设置
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="third-party-tab" data-bs-toggle="tab"
                                     data-bs-target="#third-party-tab-pane" type="button" role="tab"
                                     aria-controls="third-party-tab-pane" aria-selected="false">
-                                <i class="fa fa-code me-1"></i>统计与嵌入代码
+                                <i class="fa-solid fa-code me-1"></i>统计与嵌入代码
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="smtp-tab" data-bs-toggle="tab"
                                     data-bs-target="#smtp-tab-pane" type="button" role="tab"
                                     aria-controls="smtp-tab-pane" aria-selected="false">
-                                <i class="fa fa-envelope me-1"></i>邮件设置
+                                <i class="fa-solid fa-envelope me-1"></i>邮件设置
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="sms-tab" data-bs-toggle="tab"
                                     data-bs-target="#sms-tab-pane" type="button" role="tab"
                                     aria-controls="sms-tab-pane" aria-selected="false">
-                                <i class="fa fa-comment me-1"></i>短信设置
+                                <i class="fa-solid fa-comment-sms me-1"></i>短信设置
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="upload-tab" data-bs-toggle="tab"
                                     data-bs-target="#upload-tab-pane" type="button" role="tab"
                                     aria-controls="upload-tab-pane" aria-selected="false">
-                                <i class="fa fa-cloud-upload me-1"></i>文件上传
+                                <i class="fa-solid fa-cloud-arrow-up me-1"></i>文件上传
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="server-tab" data-bs-toggle="tab"
                                     data-bs-target="#server-tab-pane" type="button" role="tab"
                                     aria-controls="server-tab-pane" aria-selected="false">
-                                <i class="fa fa-sliders me-1"></i>系统
+                                <i class="fa-solid fa-server me-1"></i>系统
                             </button>
                         </li>
-                        <li class="nav-item">
+                        <li class="nav-item" role="presentation">
                             <button class="nav-link" id="cache-tab" data-bs-toggle="tab"
                                     data-bs-target="#cache-tab-pane" type="button" role="tab"
                                     aria-controls="cache-tab-pane" aria-selected="false">
-                                <i class="fa fa-database me-1"></i>缓存
+                                <i class="fa-solid fa-database me-1"></i>缓存
                             </button>
                         </li>
                     </ul>
-                    <div class="card-tools me-2">
-                        
-                    </div>
                 </div>
 
                 <div class="tab-content card-body p-3">
@@ -171,7 +196,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
 
                     <div class="tab-pane fade" id="smtp-tab-pane" role="tabpanel" aria-labelledby="smtp-tab"
                          tabindex="0">
-                        <div class="alert alert-light border py-2 small mb-3">
+                        <div class="soft-note py-2 px-3 small mb-3">
                             邮件发送现在支持多服务商并自动故障转移：选择「默认服务商」，可额外填写「备用服务商」（逗号分隔，主用失败自动切换）。各家 API 密钥将以加密形式存储，绝不回显明文。
                             <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
                                 <span class="badge text-bg-primary">默认</span><span class="text-muted">当前主用服务商</span>
@@ -208,14 +233,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 <div class="form-text">主用失败时的候选，按顺序尝试（可选值：smtp, sendgrid, mailgun, resend, tencent, aliyun）。</div>
                             </div>
                         </div>
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="smtp">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap"><i class="fa fa-envelope me-1"></i>SMTP
+                        <div class="provider-block" data-provider="smtp">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false"><i class="fa-solid fa-envelope me-1" style="color:#0d6efd;"></i>SMTP
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['smtp'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                        <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['smtp'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                             <div class="col-md-6">
                                 <label for="website.smtp_host" class="form-label small">SMTP 服务器 <span class="text-danger">*</span></label>
                                 <input type="text" class="form-control form-control-sm" id="website.smtp_host"
@@ -285,7 +308,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                         <div class="input-group input-group-sm">
                                             <input type="email" class="form-control form-control-sm" id="test_email"
                                                    placeholder="输入邮箱地址" style="max-width:260px;" />
-                                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="sendTestEmail()">
+                                            <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="btnTestEmail">
                                                 <i class="fa fa-paper-plane me-1"></i>发送测试邮件
                                             </button>
                                         </div>
@@ -295,15 +318,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                             </div>
                         </div>
                         </div>
-
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="sendgrid">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">SendGrid
+                        <div class="provider-block" data-provider="sendgrid">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">SendGrid
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['sendgrid'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['sendgrid'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="mail.sendgrid_from" class="form-label small">发件人地址</label>
                                     <input type="email" class="form-control form-control-sm" id="mail.sendgrid_from" name="options[mail.sendgrid_from]" placeholder="noreply@example.com" value="<?php echo e($options['mail.sendgrid_from'] ?? ''); ?>" />
@@ -322,15 +342,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="mailgun">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">Mailgun
+                        <div class="provider-block" data-provider="mailgun">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">Mailgun
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['mailgun'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['mailgun'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="mail.mailgun_domain" class="form-label small">Domain</label>
                                     <input type="text" class="form-control form-control-sm" id="mail.mailgun_domain" name="options[mail.mailgun_domain]" placeholder="mg.example.com" value="<?php echo e($options['mail.mailgun_domain'] ?? ''); ?>" />
@@ -360,15 +377,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="resend">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">Resend
+                        <div class="provider-block" data-provider="resend">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">Resend
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['resend'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['resend'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="mail.resend_from" class="form-label small">发件人地址</label>
                                     <input type="email" class="form-control form-control-sm" id="mail.resend_from" name="options[mail.resend_from]" placeholder="noreply@example.com" value="<?php echo e($options['mail.resend_from'] ?? ''); ?>" />
@@ -387,15 +401,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="tencent">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">腾讯云邮件推送（SES）
+                        <div class="provider-block" data-provider="tencent">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">腾讯云邮件推送（SES）
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['tencent'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['tencent'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="mail.tencent_from" class="form-label small">发件人地址</label>
                                     <input type="email" class="form-control form-control-sm" id="mail.tencent_from" name="options[mail.tencent_from]" placeholder="noreply@your-verified-domain.com" value="<?php echo e($options['mail.tencent_from'] ?? ''); ?>" />
@@ -422,15 +433,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="aliyun">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">阿里云邮件推送（DirectMail）
+                        <div class="provider-block" data-provider="aliyun">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">阿里云邮件推送（DirectMail）
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['aliyun'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $mailCfg['aliyun'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="mail.aliyun_from" class="form-label small">发信地址（AccountName）</label>
                                     <input type="email" class="form-control form-control-sm" id="mail.aliyun_from" name="options[mail.aliyun_from]" placeholder="noreply@your-verified-domain.com" value="<?php echo e($options['mail.aliyun_from'] ?? ''); ?>" />
@@ -529,7 +537,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                             </div>
 
                             <div class="col-12 js-provider-block" data-provider="oss" style="display:none;">
-                                <div class="border rounded p-2 bg-body-tertiary">
+                                <div class="inner-panel">
                                 <h6 class="small fw-semibold mb-2">阿里云 OSS</h6>
                                 <div class="row g-2">
                             <div class="col-md-6">
@@ -583,7 +591,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                             </div>
 
                             <div class="col-12 js-provider-block" data-provider="cos" style="display:none;">
-                                <div class="border rounded p-2 bg-body-tertiary">
+                                <div class="inner-panel">
                                 <h6 class="small fw-semibold mb-2">腾讯云 COS</h6>
                                 <div class="row g-2">
                             <div class="col-md-6">
@@ -640,7 +648,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                             </div>
 
                             <div class="col-12 js-provider-block" data-provider="r2" style="display:none;">
-                                <div class="border rounded p-2 bg-body-tertiary">
+                                <div class="inner-panel">
                                 <h6 class="small fw-semibold mb-2">Cloudflare R2</h6>
                                 <div class="row g-2">
                             <div class="col-md-6">
@@ -697,7 +705,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                             </div>
 
                             <div class="col-12 js-cloud-only">
-                                <div class="alert alert-light border py-2 small mb-2">
+                                <div class="soft-note py-2 px-3 small mb-2">
                                     <?php if ($crypto_available): ?>
                                     密钥可直接在上方各厂商面板填写，会用 <code>config/app_key</code> 派生密钥加密后存入数据库（<code>secret.*</code>，不参与自动加载），读取时解密，绝不回显明文；留空表示保留原值。
                                     <?php else: ?>
@@ -705,49 +713,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                     <?php endif; ?>
                                     <div class="mt-1 text-muted">各厂商均自签鉴权、无需安装 SDK，且要求 Bucket 公共读。环境变量兜底：OSS 用 <code>OSS_ACCESS_KEY_ID</code>/<code>OSS_ACCESS_KEY_SECRET</code>，COS 用 <code>COS_SECRET_ID</code>/<code>COS_SECRET_KEY</code>，R2 用 <code>R2_ACCESS_KEY_ID</code>/<code>R2_SECRET_ACCESS_KEY</code>。</div>
                                 </div>
-                                <button type="button" class="btn btn-outline-primary btn-sm" id="storageTestBtn">
+                                <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="storageTestBtn">
                                     <i class="fa fa-plug me-1"></i>测试存储连接
                                 </button>
                                 <span id="storageTestResult" class="small ms-2 text-muted"></span>
                             </div>
                         </div>
-                        <script>
-                            $(function () {
-                                // 按存储模式显示对应配置：仅当前云厂商的面板可见
-                                function updateUploadPanels() {
-                                    // 注意：控件 id 含点号（upload.storage_mode），
-                                    // jQuery 选择器里会被当成 class，必须用 getElementById 取
-                                    var mode = document.getElementById('upload.storage_mode').value;
-                                    var driver = document.getElementById('upload.cloud_driver').value || 'oss';
-                                    var isBoth = mode === 'both';
-                                    var isCloud = isBoth || mode === 'oss' || mode === 'cos' || mode === 'r2';
-                                    $('#upload-tab-pane .js-both-only').toggle(isBoth);
-                                    $('#upload-tab-pane .js-cloud-only').toggle(isCloud);
-                                    $('#upload-tab-pane .js-provider-block').each(function () {
-                                        var p = $(this).data('provider');
-                                        $(this).toggle(isCloud && (isBoth ? driver === p : mode === p));
-                                    });
-                                }
-                                $(document.getElementById('upload.storage_mode')).on('change', updateUploadPanels);
-                                $(document.getElementById('upload.cloud_driver')).on('change', updateUploadPanels);
-                                updateUploadPanels();
-
-                                $('#storageTestBtn').on('click', function () {
-                                    var $btn = $(this), $out = $('#storageTestResult');
-                                    $btn.prop('disabled', true);
-                                    $out.text('测试中…');
-                                    $.getJSON('<?php echo url_action('Upload@storageTest'); ?>', function (res) {
-                                        $out.text((res.ok ? '✓ ' : '✗ ') + (res.msg || ''));
-                                        $out.removeClass('text-muted text-success text-danger')
-                                            .addClass(res.ok ? 'text-success' : 'text-danger');
-                                    }).fail(function () {
-                                        $out.text('✗ 请求失败').addClass('text-danger');
-                                    }).always(function () {
-                                        $btn.prop('disabled', false);
-                                    });
-                                });
-                            });
-                        </script>
                     </div>
 
                     <div class="tab-pane fade" id="server-tab-pane" role="tabpanel" aria-labelledby="server-tab"
@@ -758,7 +729,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                         </div>
                         <div class="row g-2">
                             <div class="col-md-6">
-                                <div class="border rounded p-3 h-100">
+                                <div class="inner-panel h-100">
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="server[maintenance]" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch"
@@ -773,7 +744,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="border rounded p-3 h-100">
+                                <div class="inner-panel h-100">
                                     <label for="server.admin_prefix" class="form-label small">
                                         后台路径前缀 <span class="text-muted small">Admin Prefix</span>
                                     </label>
@@ -787,7 +758,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="border rounded p-3 h-100">
+                                <div class="inner-panel h-100">
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="server[log]" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch"
@@ -801,7 +772,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="border rounded p-3 h-100">
+                                <div class="inner-panel h-100">
                                     <div class="form-check form-switch">
                                         <input type="hidden" name="server[debug]" value="0">
                                         <input class="form-check-input" type="checkbox" role="switch"
@@ -883,8 +854,8 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 <?php endif; ?>
                             </div>
                             <div class="col-12">
-                                <button type="button" class="btn btn-outline-danger btn-sm" onclick="clearCache()">
-                                    <i class="fa fa-trash-o me-1"></i>清空缓存
+                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" id="btnClearCache">
+                                    <i class="fa-solid fa-trash-can me-1"></i>清空缓存
                                 </button>
                                 <span class="form-text ms-2">清除当前缓存驱动中的所有缓存数据（options、路由等）。</span>
                             </div>
@@ -892,7 +863,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                     </div>
 
                     <div class="tab-pane fade" id="sms-tab-pane" role="tabpanel" aria-labelledby="sms-tab" tabindex="0">
-                        <div class="alert alert-light border py-2 small mb-3">
+                        <div class="soft-note py-2 px-3 small mb-3">
                             短信为「模板 + 签名」模式：请先在对应云控制台申请签名与模板，再在此填写。配置主/备服务商后，发送失败自动切换。
                             <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
                                 <span class="badge text-bg-primary">默认</span><span class="text-muted">当前主用服务商</span>
@@ -920,14 +891,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 <div class="form-text">主用失败时的候选，按顺序尝试（可选值：tencent, aliyun）。</div>
                             </div>
                         </div>
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="tencent">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">腾讯云短信
+                        <div class="provider-block" data-provider="tencent">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">腾讯云短信
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $smsCfg['tencent'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $smsCfg['tencent'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="sms.tencent_app_id" class="form-label small">SmsSdkAppId</label>
                                     <input type="text" class="form-control form-control-sm" id="sms.tencent_app_id" name="options[sms.tencent_app_id]" placeholder="1400000000" value="<?php echo e($options['sms.tencent_app_id'] ?? ''); ?>" />
@@ -958,14 +927,12 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-                        <hr class="my-3">
-                        <div class="border rounded p-2 bg-body-tertiary provider-block" data-provider="aliyun">
-                            <h6 class="small fw-semibold mb-2 d-flex align-items-center flex-wrap">阿里云短信
+                        <div class="provider-block" data-provider="aliyun">
+                            <div class="provider-head" role="button" tabindex="0" aria-expanded="false">阿里云短信
                                 <span class="badge text-bg-primary ms-1" data-badge="default" hidden>默认</span>
                                 <span class="badge text-bg-warning ms-1" data-badge="failover" hidden>备用</span>
-                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $smsCfg['aliyun'] ? '' : ' hidden';?>>已配置</span>
-                            </h6>
-                            <div class="row g-2">
+                                <span class="badge text-bg-success ms-1" data-badge="configured"<?php echo $smsCfg['aliyun'] ? '' : ' hidden';?>>已配置</span><i class="fa-solid fa-chevron-down chevron ms-auto"></i></div>
+                            <div class="row g-2 provider-body">
                                 <div class="col-md-6">
                                     <label for="sms.aliyun_sign" class="form-label small">签名（SignName）</label>
                                     <input type="text" class="form-control form-control-sm" id="sms.aliyun_sign" name="options[sms.aliyun_sign]" placeholder="如 某某网" value="<?php echo e($options['sms.aliyun_sign'] ?? ''); ?>" />
@@ -988,7 +955,6 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 </div>
                             </div>
                         </div>
-                        <hr class="my-3">
                         <div class="col-12">
                             <div class="d-flex align-items-center gap-2">
                                 <div class="flex-grow-1">
@@ -1006,7 +972,7 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
                                 <div class="col-md-4">
                                     <div class="input-group input-group-sm">
                                         <input type="text" class="form-control form-control-sm" id="test_params" placeholder='参数 JSON，如 {"code":"1234"}'>
-                                        <button type="button" class="btn btn-outline-primary btn-sm" onclick="sendTestSms()">
+                                        <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="btnTestSms">
                                             <i class="fa fa-paper-plane me-1"></i>发送
                                         </button>
                                     </div>
@@ -1017,10 +983,14 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
 
                 </div>
 
-                <div class="card-footer text-center">
-                    <button type="button" class="btn btn-success btn-sm" onclick="save()">
-                        <i class="fa fa-save me-1"></i>保存设置
-                    </button>
+                <div class="card-footer settings-footer d-flex justify-content-end align-items-center">
+                    <?php if ($canEdit): ?>
+                        <button type="button" id="btnSaveSettings" class="btn btn-primary btn-sm rounded-pill px-4">
+                            <i class="fa-solid fa-floppy-disk me-1"></i>保存设置
+                        </button>
+                    <?php else: ?>
+                        <span class="small" style="color:var(--bs-secondary-color);"><i class="fa-solid fa-lock me-1"></i>当前账号为只读权限，无法保存修改</span>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -1029,158 +999,312 @@ $this->view->page_subtitle = '站点信息 & 统计与嵌入代码 & 邮件配�
 </form>
 
 <script>
-    var mailTestUrl = '<?php echo Url::action('System@mailTest');?>';
-    var smsTestUrl = '<?php echo Url::action('System@smsTest');?>';
-    var cacheClearUrl = '<?php echo Url::action('System@cacheClear');?>';
+(function ($) {
+    'use strict';
 
-    $(function(){
-        $('#zapForm').validate({ignore:''});
-        initProviderAccordion('mail');
-        initProviderAccordion('sms');
-        refreshProviderBadges('mail');
-        refreshProviderBadges('sms');
-        $('#mail.default, #mail.failover').on('change keyup', function(){ refreshProviderBadges('mail'); });
-        $('#sms.default, #sms.failover').on('change keyup', function(){ refreshProviderBadges('sms'); });
-    })
+    var urls = {
+        save: <?php echo json_encode(Url::action('System@settings')); ?>,
+        mailTest: <?php echo json_encode(Url::action('System@mailTest')); ?>,
+        smsTest: <?php echo json_encode(Url::action('System@smsTest')); ?>,
+        cacheClear: <?php echo json_encode(Url::action('System@cacheClear')); ?>,
+        storageTest: <?php echo json_encode(Url::action('Upload@storageTest')); ?>
+    };
+    var $form = $('#zapForm');
+    if (!$form.length) {
+        return;
+    }
 
-    function initProviderAccordion(channel){
-        const pane = channel === 'mail' ? '#smtp-tab-pane' : '#sms-tab-pane';
-        const def = $(channel === 'mail' ? '#mail.default' : '#sms.default').val();
-        $(pane + ' .provider-block').each(function(){
-            const block = $(this);
-            const p = block.data('provider');
-            const h6 = block.children('h6').first();
-            if (!h6.length) return;
-            const cid = 'prov-' + p;
-            const body = block.children('.row.g-2').first();
-            if (!body.length || body.parent().hasClass('collapse')) return;
-            body.wrap('<div class="collapse" id="' + cid + '"></div>');
-            const collapse = body.parent();
-            const cfgVisible = block.find('[data-badge="configured"]').not('[hidden]').length > 0;
-            const shown = (p === def || cfgVisible);
-            if (shown) collapse.addClass('show');
-            h6.addClass('provider-toggle')
-               .attr('data-bs-toggle','collapse')
-               .attr('data-bs-target','#' + cid)
-               .attr('role','button')
-               .attr('tabindex','0')
-               .attr('aria-expanded', shown ? 'true' : 'false')
-               .css('cursor','pointer');
-            if (!h6.find('i.chevron').length) {
-                h6.append(' <i class="fa fa-chevron-down chevron ms-2"></i>');
+    function notify(msg, bgColor) {
+        ZapToast.alert(msg || '操作失败', {bgColor: bgColor, position: Toast_Pos_Center});
+    }
+
+    function requestErrorText(xhr, fallback) {
+        if (xhr && xhr.responseJSON && xhr.responseJSON.msg) {
+            return xhr.responseJSON.msg;
+        }
+        return fallback + (xhr && xhr.status ? '（HTTP ' + xhr.status + '）' : '，请检查网络连接');
+    }
+
+    $form.validate({ignore: ''});
+
+    function setBlockOpen($block, open) {
+        $block.toggleClass('is-open', open);
+        $block.children('.provider-head').attr('aria-expanded', open ? 'true' : 'false');
+    }
+
+    function syncProviderBlocks(channel, initial) {
+        var isMail = channel === 'mail';
+        var pane = isMail ? '#smtp-tab-pane' : '#sms-tab-pane';
+        var defEl = document.getElementById(isMail ? 'mail.default' : 'sms.default');
+        var foEl = document.getElementById(isMail ? 'mail.failover' : 'sms.failover');
+        var def = defEl ? String(defEl.value || '') : '';
+        var fo = String((foEl && foEl.value) || '').split(',').map(function (item) {
+            return item.trim();
+        }).filter(Boolean);
+
+        $(pane + ' .provider-block').each(function () {
+            var $block = $(this);
+            var p = String($block.data('provider'));
+            var isDefault = p === def;
+            var isFailover = fo.indexOf(p) !== -1;
+            $block.find('[data-badge="default"]').prop('hidden', !isDefault);
+            $block.find('[data-badge="failover"]').prop('hidden', !isFailover);
+            $block.toggleClass('is-default', isDefault);
+            if (initial) {
+                var configured = $block.find('[data-badge="configured"]').filter(function () {
+                    return !this.hidden;
+                }).length > 0;
+                setBlockOpen($block, isDefault || isFailover || configured);
+            } else if (isDefault || isFailover) {
+                setBlockOpen($block, true);
             }
         });
     }
 
-    function refreshProviderBadges(channel){
-        const def = $(channel === 'mail' ? '#mail.default' : '#sms.default').val();
-        const fo  = String($(channel === 'mail' ? '#mail.failover' : '#sms.failover').val() || '').split(',').map(function(s){return s.trim();}).filter(Boolean);
-        const pane = channel === 'mail' ? '#smtp-tab-pane' : '#sms-tab-pane';
-        $(pane + ' .provider-block').each(function(){
-            const p = $(this).data('provider');
-            const isDefault = (p === def);
-            const isFo = fo.indexOf(p) !== -1;
-            $(this).find('[data-badge="default"]').toggle(isDefault);
-            $(this).find('[data-badge="failover"]').toggle(isFo);
-            $(this).toggleClass('border-primary border-2', isDefault);
-        });
-    }
+    function bindProviderChannel(channel) {
+        var isMail = channel === 'mail';
+        var pane = isMail ? '#smtp-tab-pane' : '#sms-tab-pane';
+        var defEl = document.getElementById(isMail ? 'mail.default' : 'sms.default');
+        var foEl = document.getElementById(isMail ? 'mail.failover' : 'sms.failover');
 
-    function clearCache(){
-        const load = Zap.loading('正在清空缓存，请稍后');
-        $.ajax({
-            url: cacheClearUrl,
-            method: 'post',
-            dataType: 'json',
-            success: function (data) {
-                if (data.code === 0) {
-                    ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
-                } else {
-                    ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
+        syncProviderBlocks(channel, true);
+
+        $(pane + ' .provider-head').off('.providerToggle')
+            .on('click.providerToggle', function () {
+                var $block = $(this).closest('.provider-block');
+                setBlockOpen($block, !$block.hasClass('is-open'));
+            })
+            .on('keydown.providerToggle', function (e) {
+                if (e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32) {
+                    e.preventDefault();
+                    var $block = $(this).closest('.provider-block');
+                    setBlockOpen($block, !$block.hasClass('is-open'));
                 }
-            }
-        }).always(function () {
-            load.dispose()
+            });
+
+        if (defEl) {
+            $(defEl).off('.providerSync').on('change.providerSync', function () {
+                syncProviderBlocks(channel, false);
+            });
+        }
+        if (foEl) {
+            $(foEl).off('.providerSync').on('input.providerSync keyup.providerSync change.providerSync', function () {
+                syncProviderBlocks(channel, false);
+            });
+        }
+    }
+
+    bindProviderChannel('mail');
+    bindProviderChannel('sms');
+
+    function updateUploadPanels() {
+        var modeEl = document.getElementById('upload.storage_mode');
+        var driverEl = document.getElementById('upload.cloud_driver');
+        if (!modeEl || !driverEl) {
+            return;
+        }
+        var mode = modeEl.value;
+        var driver = driverEl.value || 'oss';
+        var isBoth = mode === 'both';
+        var isCloud = isBoth || mode === 'oss' || mode === 'cos' || mode === 'r2';
+        var $pane = $('#upload-tab-pane');
+        $pane.find('.js-both-only').toggle(isBoth);
+        $pane.find('.js-cloud-only').toggle(isCloud);
+        $pane.find('.js-provider-block').each(function () {
+            var p = $(this).data('provider');
+            $(this).toggle(isCloud && (isBoth ? driver === p : mode === p));
         });
     }
 
-    function save(){
-        const zapForm = $('#zapForm');
-        if (!zapForm.valid()) {
-            ZapToast.alert('必填项不能为空', {bgColor: bgDanger, position: Toast_Pos_Center});
+    var modeEl = document.getElementById('upload.storage_mode');
+    var driverEl = document.getElementById('upload.cloud_driver');
+    if (modeEl) {
+        $(modeEl).off('.uploadPanel').on('change.uploadPanel', updateUploadPanels);
+    }
+    if (driverEl) {
+        $(driverEl).off('.uploadPanel').on('change.uploadPanel', updateUploadPanels);
+    }
+    updateUploadPanels();
+
+    $('#storageTestBtn').off('click.settingsStorage').on('click.settingsStorage', function () {
+        var $btn = $(this);
+        var $out = $('#storageTestResult');
+        if ($btn.prop('disabled')) {
+            return;
+        }
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>测试中...');
+        $out.text('正在测试存储连接…').css('color', 'var(--bs-secondary-color)');
+        $.ajax({
+            url: urls.storageTest,
+            method: 'GET',
+            dataType: 'json'
+        }).done(function (res) {
+            var ok = !!(res && (res.ok === true || res.code === 0));
+            $out.text((ok ? '✓ ' : '✗ ') + ((res && res.msg) || (ok ? '连接正常' : '连接失败')))
+                .css('color', ok ? '#0d6efd' : '#dc3545');
+        }).fail(function (xhr) {
+            $out.text('✗ ' + requestErrorText(xhr, '存储测试请求失败')).css('color', '#dc3545');
+        }).always(function () {
+            $btn.prop('disabled', false).html('<i class="fa fa-plug me-1"></i>测试存储连接');
+        });
+    });
+
+    var saving = false;
+    function doSave() {
+        if (saving || !$form.length) {
             return false;
         }
-        const load = Zap.loading('正在保存，请稍后');
+        if (!$form.valid()) {
+            notify('必填项不能为空或格式不正确', bgWarning);
+            return false;
+        }
+        saving = true;
+        var $btn = $('#btnSaveSettings');
+        var btnHtml = $btn.html();
+        var load = Zap.loading('正在保存，请稍后');
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>保存中...');
         $.ajax({
-            url: '<?php echo Url::current();?>',
-            method: 'post',
-            data: zapForm.serialize(),
-            dataType: 'json',
-            success: function (data) {
-                if (data.code === 0) {
-                    ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
-                } else {
-                    ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
-                }
+            url: urls.save,
+            method: 'POST',
+            data: $form.serialize(),
+            dataType: 'json'
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                notify(data.msg || '保存成功', bgSuccess);
+            } else {
+                notify((data && data.msg) || '保存失败', bgDanger);
             }
+        }).fail(function (xhr) {
+            notify(requestErrorText(xhr, '保存请求失败'), bgDanger);
         }).always(function () {
-            load.dispose()
+            saving = false;
+            load.dispose();
+            $btn.prop('disabled', false).html(btnHtml);
+        });
+        return false;
+    }
+
+    $('#btnSaveSettings').off('click.settingsSave').on('click.settingsSave', doSave);
+
+    var clearing = false;
+    function doClearCache() {
+        if (clearing) {
+            return;
+        }
+        if (!window.confirm('确定要清空当前缓存驱动中的所有缓存数据吗？')) {
+            return;
+        }
+        clearing = true;
+        var $btn = $('#btnClearCache');
+        var btnHtml = $btn.html();
+        var load = Zap.loading('正在清空缓存，请稍后');
+        $btn.prop('disabled', true);
+        $.ajax({
+            url: urls.cacheClear,
+            method: 'POST',
+            data: {type: 'cache'},
+            dataType: 'json'
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                notify(data.msg || '缓存已清空', bgSuccess);
+            } else {
+                notify((data && data.msg) || '清理缓存失败', bgDanger);
+            }
+        }).fail(function (xhr) {
+            notify(requestErrorText(xhr, '清理缓存请求失败'), bgDanger);
+        }).always(function () {
+            clearing = false;
+            load.dispose();
+            $btn.prop('disabled', false).html(btnHtml);
         });
     }
 
-    function sendTestEmail(){
-        const testEmail = $('#test_email').val().trim();
+    $('#btnClearCache').off('click.settingsCache').on('click.settingsCache', doClearCache);
+
+    var sendingMail = false;
+    function doSendTestEmail() {
+        if (sendingMail) {
+            return;
+        }
+        var testEmail = String($('#test_email').val() || '').trim();
         if (!testEmail) {
-            ZapToast.alert('请输入测试邮箱地址', {bgColor: bgWarning, position: Toast_Pos_Center});
-            return false;
+            notify('请输入测试邮箱地址', bgWarning);
+            return;
         }
-        // 简单邮箱校验
-        const emailReg = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailReg.test(testEmail)) {
-            ZapToast.alert('请输入有效的邮箱地址', {bgColor: bgWarning, position: Toast_Pos_Center});
-            return false;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+            notify('请输入有效的邮箱地址', bgWarning);
+            return;
         }
-        const load = Zap.loading('正在发送测试邮件，请稍后');
+        sendingMail = true;
+        var $btn = $('#btnTestEmail');
+        var btnHtml = $btn.html();
+        var load = Zap.loading('正在发送测试邮件，请稍后');
+        $btn.prop('disabled', true);
         $.ajax({
-            url: mailTestUrl,
-            method: 'post',
+            url: urls.mailTest,
+            method: 'POST',
             data: {test_email: testEmail},
-            dataType: 'json',
-            success: function (data) {
-                if (data.code === 0) {
-                    ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
-                } else {
-                    ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
-                }
+            dataType: 'json'
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                notify(data.msg || '测试邮件已发送', bgSuccess);
+            } else {
+                notify((data && data.msg) || '邮件发送失败', bgDanger);
             }
+        }).fail(function (xhr) {
+            notify(requestErrorText(xhr, '测试邮件请求失败'), bgDanger);
         }).always(function () {
-            load.dispose()
+            sendingMail = false;
+            load.dispose();
+            $btn.prop('disabled', false).html(btnHtml);
         });
     }
 
-    function sendTestSms(){
-        const phone = $('#test_phone').val().trim();
-        const template = $('#test_template').val().trim();
-        const params = $('#test_params').val().trim() || '{}';
-        if (!phone || !template) {
-            ZapToast.alert('请填写手机号与模板 ID', {bgColor: bgWarning, position: Toast_Pos_Center});
-            return false;
+    $('#btnTestEmail').off('click.settingsMailTest').on('click.settingsMailTest', doSendTestEmail);
+
+    var sendingSms = false;
+    function doSendTestSms() {
+        if (sendingSms) {
+            return;
         }
-        const load = Zap.loading('正在发送测试短信，请稍后');
+        var phone = String($('#test_phone').val() || '').trim();
+        var template = String($('#test_template').val() || '').trim();
+        var params = String($('#test_params').val() || '').trim() || '{}';
+        if (!phone || !template) {
+            notify('请填写手机号与模板 ID', bgWarning);
+            return;
+        }
+        try {
+            JSON.parse(params);
+        } catch (e) {
+            notify('参数 JSON 格式不正确', bgWarning);
+            return;
+        }
+        sendingSms = true;
+        var $btn = $('#btnTestSms');
+        var btnHtml = $btn.html();
+        var load = Zap.loading('正在发送测试短信，请稍后');
+        $btn.prop('disabled', true);
         $.ajax({
-            url: smsTestUrl,
-            method: 'post',
+            url: urls.smsTest,
+            method: 'POST',
             data: {test_phone: phone, test_template: template, test_params: params},
-            dataType: 'json',
-            success: function (data) {
-                if (data.code === 0) {
-                    ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
-                } else {
-                    ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
-                }
+            dataType: 'json'
+        }).done(function (data) {
+            if (data && data.code === 0) {
+                notify(data.msg || '测试短信已发送', bgSuccess);
+            } else {
+                notify((data && data.msg) || '短信发送失败', bgDanger);
             }
+        }).fail(function (xhr) {
+            notify(requestErrorText(xhr, '测试短信请求失败'), bgDanger);
         }).always(function () {
-            load.dispose()
+            sendingSms = false;
+            load.dispose();
+            $btn.prop('disabled', false).html(btnHtml);
         });
     }
+
+    $('#btnTestSms').off('click.settingsSmsTest').on('click.settingsSmsTest', doSendTestSms);
+})(jQuery);
 </script>

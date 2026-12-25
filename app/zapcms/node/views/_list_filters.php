@@ -274,10 +274,20 @@ if (!function_exists('zap_node_title_cell')) {
     }
 }
 ?>
-<div class="zap-list-toolbar px-3 pt-3 pb-2 border-bottom">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <span class="zap-view-title"><?php echo e($viewTitle); ?></span>
-        <a href="<?php echo e($addUrl); ?>" class="btn btn-primary btn-sm zap-add-btn">
+<?php
+$viewIconMap = [
+    'article' => 'fa-newspaper', 'product' => 'fa-bag-shopping', 'page' => 'fa-file-lines',
+    'faq' => 'fa-circle-question', 'video' => 'fa-film', 'download' => 'fa-cloud-arrow-down',
+];
+$viewIcon = $viewIconMap[$selectedType] ?? 'fa-layer-group';
+?>
+<div class="zap-list-toolbar px-3 pt-3 pb-3 border-bottom">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <span class="zap-view-title">
+            <span class="zap-view-icon"><i class="fa <?php echo e($viewIcon); ?>"></i></span>
+            <?php echo e($viewTitle); ?>
+        </span>
+        <a href="<?php echo e($addUrl); ?>" class="btn btn-primary btn-sm zap-add-btn rounded-pill px-3">
             <i class="fa fa-plus me-1"></i><?php echo e($addLabel); ?>
         </a>
     </div>
@@ -318,7 +328,7 @@ if (!function_exists('zap_node_title_cell')) {
         </ul>
 
         <div class="input-group input-group-sm zap-search-box">
-            <span class="input-group-text bg-white border-end-0"><i class="fa fa-search text-muted"></i></span>
+            <span class="input-group-text border-end-0"><i class="fa fa-search text-muted"></i></span>
             <input type="search" name="s" class="form-control border-start-0"
                    value="<?php echo htmlspecialchars($keyword, ENT_QUOTES); ?>" placeholder="搜索标题 / 别名">
         </div>
@@ -335,10 +345,10 @@ if (!function_exists('zap_node_title_cell')) {
            title="清除标签筛选"><i class="fa fa-tag me-1"></i><?php echo e($activeTag); ?><i class="fa fa-times ms-1"></i></a>
         <?php endif; ?>
 
-        <button class="btn btn-primary btn-sm" type="submit">
+        <button class="btn btn-primary btn-sm rounded-pill px-3" type="submit">
             <i class="fa fa-filter me-1"></i>筛选
         </button>
-        <a class="btn btn-outline-secondary btn-sm"
+        <a class="btn btn-sm zap-reset-btn rounded-pill px-3"
            href="<?php echo e(Url::action($filterType === 'default' ? 'Node' : 'Node@' . ucfirst($filterType))); ?>">重置</a>
 
         <div class="d-flex align-items-center gap-2 small text-muted ms-auto zap-list-summary">
@@ -567,13 +577,34 @@ if (!function_exists('zap_node_title_cell')) {
 <style>
 /* 内容管理列表：只隐藏重复的页面标题/面包屑，保留顶部栏目导航 */
 .app-main > .app-content-header > .container-fluid > .row { display: none !important; }
-.app-main > .app-content-header { padding: 0 !important; border-bottom: 0 !important; }
+.app-main > .app-content-header { padding: 0 !important; border-bottom: 0 !important; margin-bottom: .85rem !important; background: transparent !important; }
+.app-main > .app-content-header .container-fluid { padding-left: 0 !important; padding-right: 0 !important; }
 .app-main > .app-content-header .zap-top-catalog-nav {
-    padding: .35rem 0; margin-top: 0; border-top: 0;
+    padding: .4rem 1rem !important;
+    margin-top: 0 !important;
+    border: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--bs-border-color) !important;
+    border-radius: 0;
+    background: var(--bs-body-bg) !important;
+    box-shadow: none !important;
 }
-.zap-list-toolbar { background: #fff; }
-.zap-view-title { font-size: 1rem; font-weight: 600; color: #343a40; }
-.zap-add-btn { box-shadow: 0 1px 2px rgba(13, 110, 253, .18); }
+.app-main > .app-content-header .zap-top-catalog-menu { gap: .25rem; }
+.app-main > .app-content-header .zap-top-catalog-entry { border-radius: .55rem; padding: .08rem .2rem; }
+.app-main > .app-content-header .zap-top-catalog-link { padding: .28rem .55rem; color: var(--bs-body-color); }
+.app-main > .app-content-header .zap-top-catalog-entry.active { background: rgba(13, 110, 253, .10); }
+.app-main > .app-content-header .zap-top-catalog-entry.active > .zap-top-catalog-link { color: #0d6efd; }
+.app-main > .app-content-header .zap-top-catalog-entry.active .zap-top-catalog-link i { color: #0d6efd; }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+
+.zap-list-toolbar { background: var(--bs-body-bg); border-color: var(--bs-border-color) !important; }
+.zap-view-title { display: inline-flex; align-items: center; gap: .55rem; font-size: 1rem; font-weight: 600; color: var(--bs-emphasis-color); }
+.zap-view-icon {
+    width: 30px; height: 30px; border-radius: .5rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: .85rem; color: #0d6efd; background: rgba(13, 110, 253, .1);
+}
+.zap-add-btn { box-shadow: 0 2px 8px rgba(13, 110, 253, .2); font-weight: 500; }
 
 .zap-status-pills .nav-link {
     padding: .25rem .7rem;
@@ -722,6 +753,93 @@ if (!function_exists('zap_node_title_cell')) {
 }
 .zap-empty-title { font-size: 1rem; font-weight: 600; color: #495057; margin-bottom: .35rem; }
 .zap-empty-desc { color: #98a1aa; font-size: .85rem; margin-bottom: 1rem; }
+
+/* ── 视觉精修：卡片、筛选胶囊、表格与分页 ── */
+.zap-node-list.card {
+    border: 1px solid var(--bs-border-color);
+    border-top: 1px solid var(--bs-border-color) !important;
+    border-radius: .85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    overflow: hidden;
+    background: var(--bs-body-bg);
+}
+.zap-status-pills { gap: .3rem; }
+.zap-status-pills .nav-link {
+    margin-right: 0;
+    display: inline-flex; align-items: center;
+    padding: .3rem .75rem;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.zap-status-pills .nav-link.active {
+    background: rgba(13, 110, 253, .1);
+    border-color: rgba(13, 110, 253, .2);
+    color: #0d6efd;
+}
+.zap-status-count {
+    margin-left: .4rem; padding: .05rem .38rem; border-radius: 999px;
+    font-size: .7rem; line-height: 1.3; opacity: 1;
+    background: rgba(108, 117, 125, .1); color: var(--bs-secondary-color);
+}
+.zap-status-pills .nav-link.active .zap-status-count { background: #0d6efd; color: #fff; }
+
+.zap-search-box { width: 248px; }
+.zap-search-box .input-group-text {
+    background: var(--bs-body-bg); border-color: var(--bs-border-color); color: var(--bs-secondary-color);
+    border-top-left-radius: 999px; border-bottom-left-radius: 999px; padding-left: .85rem;
+}
+.zap-search-box .form-control {
+    background: var(--bs-body-bg); border-color: var(--bs-border-color); color: var(--bs-body-color);
+    border-top-right-radius: 999px; border-bottom-right-radius: 999px; padding-left: .25rem;
+}
+.zap-search-box .form-control:focus { box-shadow: none; border-color: #86b7fe; }
+.zap-search-box:focus-within .input-group-text { border-color: #86b7fe; }
+.zap-reset-btn { color: var(--bs-secondary-color); border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); }
+.zap-reset-btn:hover { color: #0d6efd; border-color: rgba(13, 110, 253, .35); background: rgba(13, 110, 253, .04); }
+
+.zap-node-list .table > :not(caption) > * > * { padding: .75rem .85rem; border-color: var(--bs-border-color); }
+.zap-node-list .table thead th {
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    font-size: .75rem; font-weight: 600; letter-spacing: .01em;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.zap-node-list .table-light { --bs-table-bg: var(--bs-tertiary-bg); }
+.zap-node-list .table-hover > tbody > tr:hover > * { background-color: rgba(13, 110, 253, .028); }
+.zap-node-list .node-title { font-size: .875rem; font-weight: 600; color: var(--bs-emphasis-color); transition: color .15s ease; }
+.zap-node-list .node-title:hover { color: #0d6efd; }
+.zap-node-list td.text-muted a { color: var(--bs-secondary-color); }
+.zap-node-list td.text-muted a:hover { color: #0d6efd; }
+.zap-node-list .zap-col-date { font-variant-numeric: tabular-nums; }
+.zap-node-list .zap-col-actions { text-align: right; white-space: nowrap; }
+
+.zap-badge { font-weight: 500; font-size: .71rem; padding: .3em .6em; }
+
+.zap-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: .15rem; }
+.zap-row-actions .btn {
+    width: 28px; height: 28px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: .45rem; color: var(--bs-secondary-color);
+}
+.zap-row-actions .btn:hover { background: rgba(13, 110, 253, .08); color: #0d6efd; }
+.zap-row-actions .zap-row-action-delete:hover { background: rgba(198, 69, 69, .09); color: #c64545; }
+.zap-row-actions .zap-top-action.active { color: #d97706; background: rgba(217, 119, 6, .08); }
+.zap-row-actions .fa { font-size: .82rem; }
+
+.zap-node-list .card-footer {
+    background: var(--bs-body-bg);
+    border-top: 1px solid var(--bs-border-color);
+    padding: .65rem 1rem !important;
+}
+.zap-node-list .page-link {
+    background: var(--bs-body-bg); border-color: var(--bs-border-color); color: var(--bs-body-color);
+}
+.zap-node-list .page-item.active .page-link { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+
+[data-bs-theme="dark"] .zap-node-list .node-title:hover { color: #6ea8fe; }
+[data-bs-theme="dark"] .zap-status-pills .nav-link.active { color: #6ea8fe; }
+[data-bs-theme="dark"] .zap-status-pills .nav-link.active .zap-status-count { color: #fff; }
 
 @media (max-width: 767.98px) {
     .zap-list-toolbar { padding: .75rem !important; }

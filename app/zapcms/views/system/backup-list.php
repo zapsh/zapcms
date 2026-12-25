@@ -1,6 +1,9 @@
 <?php
 use zap\facades\Url;
-!IS_AJAX && $this->layout('layouts/common');
+
+IS_AJAX !== true && $this->layout('layouts/common');
+
+$canEdit = !empty($can_edit);
 
 $totalSize = 0;
 $totalRows = 0;
@@ -10,101 +13,165 @@ foreach ($files as $f) {
 }
 ?>
 
-<div class="row mb-3">
-    <div class="col-12">
-        <div class="d-flex justify-content-end gap-2">
-            <a href="<?php echo Url::action('System@database'); ?>" class="btn btn-outline-secondary">
-                <i class="fa fa-arrow-left me-1"></i>返回数据库管理
-            </a>
-        </div>
-    </div>
+<style>
+.app-main > .app-content-header { padding: 1rem 1rem .75rem !important; border-bottom: 0 !important; margin-bottom: 0 !important; background: transparent !important; }
+.app-main > .app-content-header h1 { font-weight: 600; font-size: 1.12rem !important; color: var(--bs-emphasis-color); }
+.app-main > .app-content-header .page-subtitle { font-size: .8rem; color: var(--bs-secondary-color); }
+.app-main > .app-content-header .breadcrumb { font-size: .78rem; margin-bottom: 0; }
+.app-main > .app-content-header .breadcrumb a { color: var(--bs-secondary-color); text-decoration: none; }
+.app-main > .app-content-header .breadcrumb a:hover { color: #0d6efd; }
+.app-main > .app-content-header .breadcrumb-item.active { color: var(--bs-secondary-color); }
+#zContent { padding-top: 0 !important; padding-left: 1rem !important; padding-right: 1rem !important; }
+
+.bl-card {
+    border: 1px solid var(--bs-border-color) !important;
+    border-radius: .85rem;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, .035);
+    background: var(--bs-body-bg);
+}
+.bl-card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+    padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
+}
+.bl-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); flex-wrap: wrap; }
+.bl-icon-box {
+    width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
+    background: rgba(13, 110, 253, .1); color: #0d6efd;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
+}
+.bl-count-pill {
+    display: inline-block; padding: .2rem .65rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 500; line-height: 1.4;
+    background: rgba(13, 110, 253, .09); color: #0d6efd;
+}
+.bl-pill {
+    display: inline-block; padding: .2rem .6rem; border-radius: 999px;
+    font-size: .75rem; line-height: 1.4; white-space: nowrap;
+    background: var(--bs-tertiary-bg); color: var(--bs-body-color); font-variant-numeric: tabular-nums;
+}
+.bl-pill-gzip { background: rgba(217, 119, 6, .12); color: #d97706; font-weight: 500; }
+.bl-file-code {
+    display: inline-block; font-family: var(--bs-font-monospace); font-size: .82rem;
+    color: var(--bs-body-color); word-break: break-all;
+}
+.bl-table { --bs-table-bg: transparent; }
+.bl-table thead th {
+    background-color: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
+    font-weight: 500; font-size: .8rem; white-space: nowrap;
+    border-bottom: 1px solid var(--bs-border-color);
+}
+.bl-table > :not(caption) > * > * { padding: .7rem 1rem; border-color: var(--bs-border-color); }
+.bl-footer {
+    background: transparent !important; border-top: 1px solid var(--bs-border-color);
+    padding: .75rem 1.15rem; font-size: .8rem; color: var(--bs-secondary-color); word-break: break-all;
+}
+.bl-footer code { background: var(--bs-tertiary-bg); color: var(--bs-body-color); padding: .15rem .4rem; border-radius: .35rem; }
+.bl-icon-btn {
+    width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 999px;
+}
+</style>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <a href="<?php echo Url::action('System@database'); ?>" class="btn btn-outline-secondary rounded-pill px-3">
+        <i class="fa fa-arrow-left me-1"></i>返回数据库管理
+    </a>
+    <a href="<?php echo Url::action('System@database'); ?>" class="btn btn-outline-primary rounded-pill px-3">
+        <i class="fa fa-cloud-arrow-up me-1"></i>立即备份
+    </a>
 </div>
 
 <div class="row">
     <div class="col-12">
-        <div class="card mb-4">
-            <div class="card-header d-flex align-items-center">
-                <h3 class="card-title flex-grow-1">
-                    <i class="fa fa-history card-header-icon text-primary"></i> 备份文件列表
-                    <?php if (count($files) > 0): ?>
-                    <span class="badge text-bg-primary ms-2">共 <?php echo count($files); ?> 个备份</span>
-                    <small class="text-muted ms-2">总占用 <?php echo \zap\util\Fmt::ByteToHuman($totalSize); ?></small>
-                    <small class="text-muted ms-2">共 <?php echo number_format($totalRows); ?> 行数据</small>
+        <div class="card bl-card mb-3" id="backupListCard">
+            <div class="card-header bl-card-head">
+                <div class="bl-head-left">
+                    <span class="bl-icon-box"><i class="fa fa-clock-rotate-left"></i></span>
+                    <span>备份文件列表</span>
+                    <span class="bl-count-pill">共 <?php echo count($files); ?> 个备份</span>
+                </div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <span class="bl-pill">总占用 <?php echo \zap\util\Fmt::ByteToHuman($totalSize); ?></span>
+                    <?php if ($totalRows > 0): ?>
+                    <span class="bl-pill">共 <?php echo number_format($totalRows); ?> 行</span>
                     <?php endif; ?>
-                </h3>
-                <div class="card-tools">
-                    <button type="button" class="btn btn-tool" data-zui-toggle="card-collapse" aria-label="折叠">
-                        <i data-zui-icon="expand" class="fa fa-plus"></i>
-                        <i data-zui-icon="collapse" class="fa fa-minus"></i>
-                    </button>
                 </div>
             </div>
             <div class="card-body p-0">
                 <?php if (empty($files)): ?>
                 <div class="text-center py-5">
-                    <i class="fa fa-inbox text-muted" style="font-size: 3rem; display: block;"></i>
-                    <p class="text-muted mt-3 mb-0">暂无备份文件</p>
-                    <a href="<?php echo Url::action('System@database'); ?>" class="btn btn-primary mt-2">
-                        <i class="fa fa-cloud-upload-alt me-1"></i>去备份
+                    <i class="fa fa-inbox text-secondary mb-2" style="font-size: 2.4rem; display: block;"></i>
+                    <p class="text-secondary mt-2 mb-3">暂无备份文件</p>
+                    <a href="<?php echo Url::action('System@database'); ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                        <i class="fa fa-cloud-arrow-up me-1"></i>前往数据库页备份
                     </a>
                 </div>
                 <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover table-striped align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="table table-hover align-middle mb-0 bl-table">
+                        <thead>
                             <tr>
-                                <th style="width: 50px;">#</th>
+                                <th style="width: 56px;">#</th>
                                 <th>文件名</th>
                                 <th class="text-end">大小</th>
                                 <th class="text-center">表数</th>
                                 <th class="text-end">总行数</th>
                                 <th>备份时间</th>
-                                <th class="text-center" style="width: 220px;">操作</th>
+                                <th class="text-center" style="width: 200px;">操作</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($files as $idx => $file): ?>
+                            <?php $downloadUrl = Url::action('System@backupDownload', ['filename' => $file['name']]); ?>
                             <tr>
-                                <td class="text-muted"><?php echo $idx + 1; ?></td>
+                                <td class="text-secondary"><?php echo $idx + 1; ?></td>
                                 <td>
-                                    <i class="fa <?php echo !empty($file['compressed']) ? 'fa-file-archive text-warning' : 'fa-file-code text-info'; ?> me-2"></i>
-                                    <code><?php echo htmlspecialchars($file['name']); ?></code>
+                                    <i class="fa <?php echo !empty($file['compressed']) ? 'fa-file-zipper' : 'fa-file-code'; ?> me-2" style="color:<?php echo !empty($file['compressed']) ? '#d97706' : '#0d6efd'; ?>;"></i>
+                                    <span class="bl-file-code"><?php echo e($file['name']); ?></span>
                                     <?php if (!empty($file['compressed'])): ?>
-                                    <span class="badge text-bg-warning ms-1">GZIP</span>
+                                    <span class="bl-pill bl-pill-gzip ms-1">GZIP</span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
-                                    <span class="fw-semibold"><?php echo htmlspecialchars($file['size_human'] ?? \zap\util\Fmt::ByteToHuman($file['size'])); ?></span>
+                                    <span class="fw-semibold" style="font-variant-numeric:tabular-nums;"><?php echo e($file['size_human'] ?? \zap\util\Fmt::ByteToHuman($file['size'])); ?></span>
                                 </td>
                                 <td class="text-center">
-                                    <span class="badge text-bg-light"><?php echo count($file['tables'] ?? []); ?></span>
+                                    <?php if (!empty($file['tables'])): ?>
+                                    <span class="bl-pill"><?php echo count($file['tables']); ?></span>
+                                    <?php else: ?>
+                                    <span class="text-secondary">—</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="text-end">
-                                    <span class="text-muted"><?php echo number_format($file['total_rows'] ?? 0); ?></span>
+                                    <span class="text-secondary" style="font-variant-numeric:tabular-nums;">
+                                        <?php echo !empty($file['total_rows']) ? number_format($file['total_rows']) : '—'; ?>
+                                    </span>
                                 </td>
                                 <td>
-                                    <span class="text-muted">
-                                        <i class="fa fa-calendar me-1"></i>
-                                        <?php echo !empty($file['time']) ? $file['time'] : date('Y-m-d H:i:s', $file['mtime']); ?>
+                                    <span class="text-secondary small text-nowrap">
+                                        <?php echo e(!empty($file['time']) ? $file['time'] : date('Y-m-d H:i:s', $file['mtime'])); ?>
                                     </span>
                                 </td>
                                 <td class="text-center">
-                                    <div class="btn-group btn-group-sm">
-                                        <button type="button" class="btn btn-outline-warning"
-                                                onclick="restoreBackup('<?php echo addslashes($file['name']); ?>', '<?php echo addslashes($file['name']); ?>')"
-                                                title="还原数据库">
-                                            <i class="fa fa-undo"></i> 还原
+                                    <?php if ($canEdit): ?>
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <button type="button" class="btn btn-outline-warning btn-sm rounded-pill px-2 bl-action-btn"
+                                                data-act="restore" data-filename="<?php echo e($file['name']); ?>" title="还原数据库">
+                                            <i class="fa fa-rotate-left me-1"></i>还原
                                         </button>
-                                        <a href="<?php echo Url::action('System@backupDownload', null, [$file['name']]); ?>"
-                                           class="btn btn-outline-primary" title="下载" download>
+                                        <a href="<?php echo e($downloadUrl); ?>" download
+                                           class="btn btn-outline-primary btn-sm bl-icon-btn bl-action-btn"
+                                           data-act="download" data-filename="<?php echo e($file['name']); ?>" title="下载">
                                             <i class="fa fa-download"></i>
                                         </a>
-                                        <button type="button" class="btn btn-outline-danger"
-                                                onclick="deleteBackup('<?php echo addslashes($file['name']); ?>')"
-                                                title="删除">
+                                        <button type="button" class="btn btn-outline-danger btn-sm bl-icon-btn bl-action-btn"
+                                                data-act="delete" data-filename="<?php echo e($file['name']); ?>" title="删除">
                                             <i class="fa fa-trash"></i>
                                         </button>
                                     </div>
+                                    <?php else: ?>
+                                    <span class="bl-pill">只读</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -113,76 +180,121 @@ foreach ($files as $f) {
                 </div>
                 <?php endif; ?>
             </div>
-            <?php if (count($files) > 0): ?>
-            <div class="card-footer text-muted">
-                <i class="fa fa-folder-open me-1"></i>
-                备份目录：<code><?php echo var_path('backups/sql'); ?></code>
-                &nbsp;|&nbsp;
-                <i class="fa fa-info-circle me-1"></i>
-                自动保留最近 <?php echo \zapcms\helpers\Database::MAX_BACKUPS; ?> 个备份
+            <div class="card-footer bl-footer">
+                <i class="fa fa-folder-open me-1"></i>备份目录：<code><?php echo e(var_path('backups/sql')); ?></code>
+                <span class="mx-2">|</span>
+                <i class="fa fa-circle-info me-1"></i>自动保留最近 <?php echo e(\zapcms\helpers\Database::MAX_BACKUPS); ?> 个备份
             </div>
-            <?php endif; ?>
         </div>
     </div>
 </div>
 
 <script>
-function deleteBackup(filename) {
-    if (!confirm('确定要删除备份文件「' + filename + '」吗？\n此操作不可撤销！')) {
-        return;
+(function ($) {
+    var busy = false;
+    var urls = {
+        del: '<?php echo Url::action('System@backupDelete'); ?>',
+        restore: '<?php echo Url::action('System@backupRestore'); ?>'
+    };
+
+    function toast(msg, ok) {
+        ZapToast.alert(msg, {bgColor: ok ? bgSuccess : bgDanger, position: Toast_Pos_Center});
     }
-    const load = Zap.loading('正在删除...');
-    $.ajax({
-        url: '<?php echo Url::action('System@backupDelete'); ?>',
-        method: 'post',
-        data: {filename: filename},
-        success: function (data) {
-            if (data.code === 0) {
-                ZapToast.alert(data.msg, {bgColor: bgSuccess, position: Toast_Pos_Center});
-                setTimeout(function () {
-                    window.location.reload();
-                }, 800);
-            } else {
-                ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
-            }
-        },
-        error: function () {
-            ZapToast.alert('请求失败，请稍后重试', {bgColor: bgDanger, position: Toast_Pos_Center});
+
+    $(document).off('click.blPage').on('click.blPage', '#backupListCard .bl-action-btn', function (e) {
+        var $btn = $(this);
+        var act = $btn.attr('data-act');
+        var filename = String($btn.attr('data-filename') || '');
+
+        if (act === 'download') {
+            return;
         }
-    }).always(function () {
-        load.dispose();
-    });
-}
-function restoreBackup(filename, label) {
-    Swal.fire({
-        title: '确认还原',
-        text: '将使用备份文件「' + label + '」还原数据库，当前数据将被覆盖！',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: '<i class="fa fa-check me-1"></i>确定还原',
-        cancelButtonText: '取消',
-        confirmButtonColor: '#d33',
-    }).then((result) => {
-        if (result.isConfirmed) {
-            const load = Zap.loading('正在还原数据库，请勿关闭页面...');
-            $.ajax({
-                url: '<?php echo Url::action('System@backupRestore'); ?>',
-                method: 'post',
-                data: {filename: filename},
-                success: function (data) {
-                    if (data.code === 0) {
-                        Swal.fire({title:'还原成功',text:data.msg,icon:'success',timer:2000,showConfirmButton:true});
-                    } else {
-                        Swal.fire({title:'还原失败',text:data.msg,icon:'error'});
-                    }
-                },
-                error: function () {
-                    Swal.fire({title:'还原失败',text:'网络异常或服务器错误',icon:'error'});
+        e.preventDefault();
+
+        if (!filename || busy) {
+            return;
+        }
+
+        if (act === 'delete') {
+            Swal.fire({
+                icon: 'warning',
+                title: '确认删除备份？',
+                text: '备份文件「' + filename + '」删除后不可恢复。',
+                showCancelButton: true,
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                reverseButtons: true
+            }).then(function (result) {
+                if (!result.isConfirmed || busy) {
+                    return;
                 }
-            }).always(function () {
-                load.dispose();
+                busy = true;
+                $btn.prop('disabled', true);
+                var load = Zap.loading('正在删除...');
+                $.ajax({
+                    url: urls.del,
+                    method: 'post',
+                    dataType: 'json',
+                    data: {filename: filename}
+                }).done(function (data) {
+                    if (data && data.code === 0) {
+                        toast(data.msg || '删除成功', true);
+                        setTimeout(function () { Zap.reload(); }, 600);
+                    } else {
+                        toast((data && data.msg) ? data.msg : '删除失败', false);
+                    }
+                }).fail(function () {
+                    toast('删除请求失败，请稍后重试', false);
+                }).always(function () {
+                    load.dispose();
+                    $btn.prop('disabled', false);
+                    busy = false;
+                });
+            });
+            return;
+        }
+
+        if (act === 'restore') {
+            Swal.fire({
+                icon: 'warning',
+                title: '确认还原数据库？',
+                text: '将使用备份「' + filename + '」覆盖当前数据库内容，操作耗时较长，请勿中途关闭页面。',
+                showCancelButton: true,
+                confirmButtonText: '确定',
+                cancelButtonText: '取消',
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                reverseButtons: true
+            }).then(function (result) {
+                if (!result.isConfirmed || busy) {
+                    return;
+                }
+                busy = true;
+                $btn.prop('disabled', true);
+                var load = Zap.loading('正在还原数据库，请勿关闭页面...');
+                $.ajax({
+                    url: urls.restore,
+                    method: 'post',
+                    dataType: 'json',
+                    data: {filename: filename}
+                }).done(function (data) {
+                    if (data && data.code === 0) {
+                        toast(data.msg || '还原成功', true);
+                        setTimeout(function () { Zap.reload(); }, 800);
+                    } else {
+                        Swal.fire({icon: 'error', title: '还原失败', text: (data && data.msg) ? data.msg : '还原失败', confirmButtonColor: '#0d6efd'});
+                    }
+                }).fail(function () {
+                    Swal.fire({icon: 'error', title: '还原失败', text: '网络异常或服务器错误，请检查数据库状态', confirmButtonColor: '#0d6efd'});
+                }).always(function () {
+                    load.dispose();
+                    $btn.prop('disabled', false);
+                    busy = false;
+                });
             });
         }
     });
-}
+})(jQuery);
 </script>

@@ -62,13 +62,38 @@ class NodeController extends AdminController
         }
     }
 
+    private const TYPE_PERM_KEY = 'admin_menu_27';
+
+    private function canTypePerm(string $extra): bool
+    {
+        $rbac = app()->rbac;
+        return $rbac->isSuperAdmin() || $rbac->check(self::TYPE_PERM_KEY, $extra);
+    }
+
+    private function requireTypePerm(string $extra, string $title = ''): void
+    {
+        if ($this->canTypePerm($extra)) {
+            return;
+        }
+        AdminLog::warning(
+            AdminLog::CATEGORY_SECURITY,
+            '越权操作被拦截',
+            sprintf('用户尝试%s内容模型（缺少子权限 %s）', $title !== '' ? $title : '操作', $extra)
+        );
+        \zapcms\auth\RBAC::denyResponse();
+    }
+
     function types(){
-        $search  = req()->get('search', '');
-        $status  = req()->get('status', '');
+        $this->requireTypePerm('view', '查看');
+        $search  = trim((string)req()->get('search', ''));
+        $status  = (string)req()->get('status', '');
+        if (!in_array($status, ['', '1', '0'], true)) {
+            $status = '';
+        }
         BreadCrumb::instance()->add('内容管理',url_action('Node'));
         BreadCrumb::instance()->add('内容模型');
         $query = DB::table('node_types')->whereNotIn('type_name', NodeType::VIRTUAL_TYPES);
-        if ($search) {
+        if ($search !== '') {
             $query->where(function($q) use ($search) {
                 $q->where('type_name', 'LIKE', "%{$search}%")
                   ->orWhere('title', 'LIKE', "%{$search}%");
@@ -79,32 +104,53 @@ class NodeController extends AdminController
         }
         $query->orderBy('sort_order', 'ASC')->orderBy('type_id', 'DESC');
 
-        $data = $query->fetchAll();
+        $data = $query->fetchAll() ?: [];
 
-        // 统计各模型自定义字段数
         $fieldCount = [];
         $typeIds = array_column($data, 'type_id');
         if ($typeIds) {
-            $fields = DB::table('node_type_field')->whereIn('node_type_id', $typeIds)->fetchAll();
+            $fields = DB::table('node_type_field')->whereIn('node_type_id', $typeIds)->fetchAll() ?: [];
             foreach ($fields as $f) {
                 $fieldCount[(int)$f['node_type_id']] = ($fieldCount[(int)$f['node_type_id']] ?? 0) + 1;
+            }
+        }
+
+        $statusCounts = ['all' => 0, '1' => 0, '0' => 0];
+        $allTypes = DB::table('node_types')->whereNotIn('type_name', NodeType::VIRTUAL_TYPES)->select('status')->fetchAll() ?: [];
+        foreach ($allTypes as $t) {
+            $sKey = ((int)($t['status'] ?? 0)) === 1 ? '1' : '0';
+            $statusCounts[$sKey]++;
+            $statusCounts['all']++;
+        }
+
+        $nodeCounts = [];
+        foreach ($data as $row) {
+            $tName = (string)($row['type_name'] ?? '');
+            if ($tName !== '') {
+                $nodeCounts[(int)$row['type_id']] = DB::table('node')->where('node_type', $tName)->count();
             }
         }
 
         View::render("node.types", [
             'data'        => $data,
             'fieldCount'  => $fieldCount,
+            'nodeCounts'  => $nodeCounts,
+            'statusCounts'=> $statusCounts,
+            'can_add'     => $this->canTypePerm('add'),
+            'can_edit'    => $this->canTypePerm('edit'),
+            'can_delete'  => $this->canTypePerm('delete'),
             'search'      => $search,
             'status'      => $status,
             'title'       => '内容模型管理',
             'page_title'  => '内容模型',
-            'page_subtitle' => '管理网站的内容类型',
+            'page_subtitle' => '定义内容类型、自定义字段与各模型的列表显示参数',
             'breadcrumbs' => BreadCrumb::instance()->toArray(),
         ]);
     }
 
     function typesForm(){
-        $id  = req()->get('id', 0);
+        $id  = (int)req()->get('id', 0);
+        $this->requireTypePerm($id > 0 ? 'edit' : 'add', $id > 0 ? '编辑' : '添加');
         $row = [];
         $fields = [];
         $groups = [];
@@ -118,6 +164,7 @@ class NodeController extends AdminController
             $groups = NodeType::getFieldGroups((string)$row['type_name']);
         }
         BreadCrumb::instance()->add('内容管理', url_action('Node'));
+        BreadCrumb::instance()->add('内容模型', url_action('Node@types'));
         BreadCrumb::instance()->add($id > 0 ? '编辑模型' : '添加模型');
         View::render("node.types_form", [
             'row'         => $row,
@@ -170,6 +217,7 @@ class NodeController extends AdminController
 
     function typesSave(){
         $id   = (int)req()->post('type_id', 0);
+        $this->requireTypePerm($id > 0 ? 'edit' : 'add', $id > 0 ? '编辑' : '添加');
 
         // 处理类归一化：去首尾空白、折叠多余反斜杠、去前导反斜杠；空串 = 使用基类
         $handler = trim((string)req()->post('node_type', ''));
@@ -318,6 +366,7 @@ class NodeController extends AdminController
      * 内容模型显示配置页（动态列出所有 node_types，含禁用模型）
      */
     function typesConfig(){
+        $this->requireTypePerm('edit', '配置');
         BreadCrumb::instance()->add('内容管理',url_action('Node'));
         BreadCrumb::instance()->add('内容模型',url_action('Node@types'));
         BreadCrumb::instance()->add('显示配置');
@@ -347,6 +396,7 @@ class NodeController extends AdminController
      * 保存内容模型显示配置
      */
     function typesConfigSave(){
+        $this->requireTypePerm('edit', '配置');
         $configs = req()->post('config', []);
         if (!is_array($configs)) {
             Response::json(['code' => 1, 'msg' => '参数错误']);
@@ -392,6 +442,7 @@ class NodeController extends AdminController
      * 快速切换模型启用状态
      */
     function typesStatus(){
+        $this->requireTypePerm('edit', '切换状态');
         $id     = (int)req()->post('id', 0);
         $status = (int)req()->post('status', 0);
         if ($id <= 0) {
@@ -412,6 +463,7 @@ class NodeController extends AdminController
     }
 
     function typesDelete(){
+        $this->requireTypePerm('delete', '删除');
         $id = (int)req()->post('id', 0);
         if ($id <= 0) {
             Response::json(['code' => 1, 'msg' => '参数错误']);

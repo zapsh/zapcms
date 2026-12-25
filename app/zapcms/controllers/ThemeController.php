@@ -24,7 +24,27 @@ class ThemeController extends AdminController
         config_set('cache.status','disabled');
         $themes = Theme::instance()->getAllThemesInfo();
         $website_options = Option::getArray('website','REGEXP');
-        view('theme.index',['themes'=>$themes,'website_options'=>$website_options]);
+        view('theme.index', array_merge([
+            'themes'          => $themes,
+            'website_options' => $website_options,
+            'page_title'      => '主题管理',
+            'page_subtitle'   => '切换站点外观模板，预览效果或前往主题市场安装新主题',
+            'breadcrumbs'     => [
+                ['title' => '控制台', 'url' => url_action('Index')],
+                ['title' => '外观', 'url' => url_action('Theme')],
+                ['title' => '主题管理'],
+            ],
+        ], $this->themePerms()));
+    }
+
+    private function themePerms(): array
+    {
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
+        return [
+            'can_edit'   => $super || $rbac->check($this->permKey, 'edit'),
+            'can_delete' => $super || $rbac->check($this->permKey, 'delete'),
+        ];
     }
 
     /**
@@ -49,11 +69,20 @@ class ThemeController extends AdminController
         $installed = array_keys(Theme::instance()->getAllThemesInfo());
 
         view('theme.market', [
-            'result'    => $result,
-            'page'      => $page,
-            'search'    => $search,
-            'category'  => $category,
-            'installed' => $installed,
+            'result'         => $result,
+            'page'           => $page,
+            'search'         => $search,
+            'category'       => $category,
+            'installed'      => $installed,
+            'can_edit'       => $this->themePerms()['can_edit'],
+            'page_title'     => '主题市场',
+            'page_subtitle'  => '浏览并安装官方与第三方站点主题模板',
+            'breadcrumbs'    => [
+                ['title' => '控制台', 'url' => url_action('Index')],
+                ['title' => '外观', 'url' => url_action('Theme')],
+                ['title' => '主题管理', 'url' => url_action('Theme')],
+                ['title' => '主题市场'],
+            ],
         ]);
     }
 
@@ -129,10 +158,10 @@ class ThemeController extends AdminController
             AdminLog::info(AdminLog::CATEGORY_SYSTEM, '切换主题', '主题：' . $theme);
 
             // 返回重新渲染的卡片片段，前端拿到后直接替换 #themeGrid，无需整页刷新
-            $html = View::make('theme._grid', [
+            $html = View::make('theme._grid', array_merge([
                 'themes'          => Theme::instance()->getAllThemesInfo(),
                 'website_options' => Option::getArray('website', 'REGEXP'),
-            ])->fetch();
+            ], $this->themePerms()))->fetch();
 
             Response::json(['code'=>0,'msg'=>'主题设置成功','html'=>$html]);
         }
@@ -186,10 +215,10 @@ class ThemeController extends AdminController
             AdminLog::info(AdminLog::CATEGORY_SYSTEM, '删除主题', '主题：' . $theme);
 
             // 返回重新渲染的卡片片段，前端直接替换 #themeGrid
-            $html = View::make('theme._grid', [
+            $html = View::make('theme._grid', array_merge([
                 'themes'          => Theme::instance()->getAllThemesInfo(),
                 'website_options' => Option::getArray('website', 'REGEXP'),
-            ])->fetch();
+            ], $this->themePerms()))->fetch();
 
             Response::json(['code' => 0, 'msg' => '主题已删除', 'html' => $html]);
         }
@@ -213,9 +242,18 @@ class ThemeController extends AdminController
 
         $customSettings = IOUtils::readJsonFile($themeFile, true, [], true);
         $options = Theme::instance()->getOptions($theme);
-        view('theme.settings',[
-            'settings'=>$customSettings,
-            'options'=>$options
+        view('theme.settings', [
+            'settings'       => $customSettings,
+            'options'        => $options,
+            'theme_name'     => $theme,
+            'page_title'     => '主题设置',
+            'page_subtitle'  => '配置当前启用主题的参数与首页模块内容',
+            'breadcrumbs'    => [
+                ['title' => '控制台', 'url' => url_action('Index')],
+                ['title' => '外观', 'url' => url_action('Theme')],
+                ['title' => '主题管理', 'url' => url_action('Theme')],
+                ['title' => '主题设置'],
+            ],
         ]);
     }
 
@@ -252,9 +290,17 @@ class ThemeController extends AdminController
         $customSettings = IOUtils::readJsonFile($themeFile, true, [], true);
         $themeSettings = array_merge($customSettings['options'] ?? [],$themeSettings);
         view('theme.custom_page',[
-            'page'=>$method,
-            'settings'=>$customSettings,
-            'options'=>$themeSettings
+            'page'          => $method,
+            'settings'      => $customSettings,
+            'options'       => $themeSettings,
+            'page_title'    => '主题自定义',
+            'page_subtitle' => $customSettings['pages'][$method]['title'] ?? $method,
+            'breadcrumbs'   => [
+                ['title' => '控制台', 'url' => url_action('Index')],
+                ['title' => '外观', 'url' => url_action('Theme')],
+                ['title' => '主题管理', 'url' => url_action('Theme')],
+                ['title' => '主题自定义'],
+            ],
         ]);
     }
 

@@ -23,11 +23,23 @@ class WidgetController extends AdminController
 
         $data['areas']      = $manager->areas();
         $data['registered'] = $manager->registered();
+        $data['areaCounts'] = array_fill_keys(array_keys($data['areas']), 0);
+        foreach ($manager->all() as $w) {
+            $a = (string) ($w['area'] ?? '');
+            if (isset($data['areaCounts'][$a])) {
+                $data['areaCounts'][$a]++;
+            }
+        }
 
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
+        $data['can_edit'] = $super || $rbac->check($this->permKey, 'edit');
+        $data['can_delete'] = $super || $rbac->check($this->permKey, 'delete');
         $data['page_title'] = '小工具';
+        $data['page_subtitle'] = '将内容模块添加到侧边栏、页脚等区域，并调整显示顺序';
         $data['breadcrumbs'] = [
             ['title' => '控制台', 'url' => url_action('Index')],
-            ['title' => '外观'],
+            ['title' => '外观', 'url' => url_action('Theme')],
             ['title' => '小工具'],
         ];
 

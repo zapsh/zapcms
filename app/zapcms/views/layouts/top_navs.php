@@ -1,61 +1,118 @@
 <aside class="app-sidebar bg-dark shadow" data-bs-theme="dark" data-enable-persistence="true">
     <style>
-      .docs-btn-text {
-  white-space: nowrap;        /* 强制不换行，配合max-width实现折叠 */
-  overflow: hidden;           /* 防止文字溢出 */
-  opacity: 1;
-  max-width: 150px;
-  transition:
-    opacity 0.3s ease-in-out,
-    max-width 0.4s ease-in-out; /* 宽度稍慢，制造“展开”感 */
+.app-sidebar.bg-dark { background-color: #1e2530 !important; }
+.app-sidebar .sidebar-brand { border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.app-sidebar .brand-link { border-bottom: 0 !important; }
+.app-sidebar .brand-text { color: rgba(255, 255, 255, .92); letter-spacing: .03em; }
+
+.app-sidebar .sidebar-menu { padding-left: .65rem; padding-right: .65rem; }
+.app-sidebar .sidebar-menu .nav-link {
+  border-radius: .55rem;
+  font-size: .875rem;
+  margin-bottom: 2px;
+  transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.app-sidebar .sidebar-menu .nav-icon {
+  color: rgba(255, 255, 255, .48);
+  transition: color .18s ease;
 }
 
-/* 仅在折叠态（sidebar-mini）且未悬停展开（无 sidebar-open）时隐藏文字 */
-body.sidebar-mini:not(.sidebar-open) .docs-btn-text {
-  opacity: 0;
-  max-width: 0;
-}
-
-/* 侧栏配色：统一低对比白色叠加，不用深色块/高饱和蓝，层级靠缩进与细线区分 */
-.app-sidebar .sidebar-menu > .nav-item > .nav-link.active,
-.app-sidebar .sidebar-menu > .nav-item.menu-open > .nav-link {
+/* 悬停与父级展开：保持低饱和，不与叶子激活项争夺视觉焦点 */
+.app-sidebar .sidebar-menu .nav-link:hover,
+.app-sidebar .sidebar-menu .nav-link:focus {
   background-color: rgba(255, 255, 255, .07);
+  color: #fff;
 }
-.app-sidebar .sidebar-menu > .nav-item > .nav-link:hover,
-.app-sidebar .sidebar-menu > .nav-item > .nav-link:focus {
-  background-color: rgba(255, 255, 255, .05);
-}
+.app-sidebar .sidebar-menu .nav-link:hover .nav-icon,
+.app-sidebar .sidebar-menu .nav-link:focus .nav-icon { color: rgba(255, 255, 255, .88); }
 
+.app-sidebar .sidebar-menu > .nav-item > .nav-link.active,
+.app-sidebar .sidebar-menu > .nav-item.menu-open > .nav-link,
+.app-sidebar .sidebar-menu > .nav-item.menu-open > .nav-link.active {
+  background-color: rgba(255, 255, 255, .085);
+  color: #fff;
+}
+.app-sidebar .sidebar-menu > .nav-item.menu-open > .nav-link .nav-icon { color: #60a5fa; }
+
+/* 顶级叶子菜单激活态：品牌蓝渐变胶囊 */
+.app-sidebar .sidebar-menu > .nav-item:not(.menu-open):not(:has(ul)) > .nav-link.active,
+.app-sidebar .sidebar-menu > .nav-item > .nav-link.active:not([href="#"]) {
+  background: linear-gradient(90deg, #2563eb 0%, #3b82f6 100%);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, .28);
+}
+.app-sidebar .sidebar-menu > .nav-item:not(.menu-open) > .nav-link.active .nav-icon { color: #fff; }
+
+/* 子菜单：细引导线 + 缩进层级 */
 .app-sidebar .sidebar-menu > .nav-item > .nav-treeview {
-  background-color: rgba(255, 255, 255, .03);
-  border-left: 1px solid rgba(255, 255, 255, .10);
-  border-radius: 0 .25rem .25rem 0;
-  margin: .1rem 0 .25rem .5rem;
-  padding: .2rem 0;
+  background-color: transparent;
+  border-left: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 0;
+  margin: .1rem 0 .25rem .95rem;
+  padding: 0 0 0 .4rem;
 }
 .app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link {
-  padding-left: 1.35rem;
-  font-size: .88rem;
-  color: rgba(255, 255, 255, .62);
+  position: relative;
+  padding: .45rem .65rem .45rem .95rem;
+  font-size: .84rem;
+  color: rgba(255, 255, 255, .64);
 }
 .app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link:hover,
 .app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link:focus {
-  background-color: rgba(255, 255, 255, .05);
-  color: rgba(255, 255, 255, .92);
+  background-color: rgba(255, 255, 255, .06);
+  color: rgba(255, 255, 255, .95);
 }
-.app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link.active {
-  background-color: rgba(255, 255, 255, .075);
+.app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link.active,
+.app-sidebar .sidebar-menu .nav-treeview .nav-link.active {
+  background-color: rgba(59, 130, 246, .22);
   color: #fff;
-  box-shadow: inset 2px 0 0 rgba(255, 255, 255, .28);
+  font-weight: 500;
+  box-shadow: none;
+}
+.app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24%;
+  bottom: 24%;
+  width: 3px;
+  border-radius: 3px;
+  background: #60a5fa;
+}
+.app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link.active .nav-icon { color: #93c5fd; }
+
+.app-sidebar .nav-treeview .nav-treeview-nested {
+  background-color: transparent;
+  border-left: 1px solid rgba(255, 255, 255, .08);
+  margin: .05rem 0 .2rem .95rem;
 }
 
-/* 递归渲染时更深层子菜单同样保持低对比 */
-.app-sidebar .nav-treeview .nav-treeview-nested {
-  background-color: rgba(255, 255, 255, .025);
-  border-left: 1px solid rgba(255, 255, 255, .08);
-  margin: .1rem 0 .2rem .5rem;
+.app-sidebar .docs-btn {
+  color: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(255, 255, 255, .15);
+  background: rgba(255, 255, 255, .03);
+  font-size: .8rem;
+  padding: .42rem .75rem;
 }
-    </style>    <!-- 侧边栏品牌区域 -->
+.app-sidebar .docs-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, .32);
+  background: rgba(255, 255, 255, .08);
+}
+
+.docs-btn-text {
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: 1;
+  max-width: 150px;
+  transition: opacity .3s ease-in-out, max-width .4s ease-in-out;
+}
+body.sidebar-mini:not(.sidebar-open) .docs-btn-text { opacity: 0; max-width: 0; }
+body.sidebar-mini:not(.sidebar-open) .app-sidebar .sidebar-menu { padding-left: .3rem; padding-right: .3rem; }
+body.sidebar-mini:not(.sidebar-open) .app-sidebar .docs-btn i { margin-left: 0 !important; margin-right: 0 !important; }
+    </style>
+    <!-- 侧边栏品牌区域 -->
     <div class="sidebar-brand">
         <a href="<?php echo \zap\facades\Url::action('Index'); ?>" class="brand-link text-decoration-none">
             <img src="<?php echo base_url();?>/assets/admin/img/zap_logo_white.svg" alt="ZAP" class="brand-image opacity-75 shadow" width="26" height="26" onerror="this.style.display='none'">
@@ -194,9 +251,9 @@ body.sidebar-mini:not(.sidebar-open) .docs-btn-text {
                 <?php echo \zapcms\Hook::fire('admin_menu_after'); ?>
             </ul>
             <?php echo \zapcms\Hook::fire('admin_menu_footer'); ?>
-            <div class="p-3 mt-3 border-top border-secondary border-opacity-25 docs-block">
-              <a href="https://zap.cn/docs/zapcms" target="_blank" class="btn btn-sm btn-outline-light w-100 d-flex align-items-center justify-content-center docs-btn" title="View documentation">
-                <i class="fa fa-book ms-2 me-2" aria-hidden="true"></i>
+            <div class="px-3 py-3 mt-3 border-top border-secondary border-opacity-10 docs-block">
+              <a href="https://zap.cn/docs/zapcms" target="_blank" class="btn btn-sm w-100 d-flex align-items-center justify-content-center docs-btn rounded-pill" title="View documentation">
+                <i class="fa fa-book-open me-2 flex-shrink-0" aria-hidden="true"></i>
                 <span class="docs-btn-text">Documentation</span>
               </a>
             </div>

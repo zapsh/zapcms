@@ -14,8 +14,12 @@ class DevelopmentController extends AdminController
     public function index()
     {
         $path = '/' . trim(req()->get('path','/'),'/');
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
         View::render('development.index',[
             'path' => $path,
+            'can_edit' => $super || $rbac->check('admin_menu_13', 'edit'),
+            'can_view' => $super || $rbac->check('admin_menu_13', 'view'),
             'page_title' => '代码编辑器',
             'page_subtitle' => '文件浏览与代码编辑器',
             'breadcrumbs' => [
@@ -259,7 +263,7 @@ class DevelopmentController extends AdminController
      */
     public function delete()
     {
-        $this->requirePerm('delete');
+        $this->requirePerm('edit');
         if (!req()->isPost()) {
             response(['code' => 1, 'msg' => '无效的请求方式'])->withJson();
             return;

@@ -7,6 +7,7 @@ use zapcms\auth\RBAC;
 use zapcms\models\AdminLog;
 use zapcms\services\AdminMenu;
 use zap\DB;
+use zap\facades\Url;
 use zap\http\Request;
 use zap\http\Response;
 use zap\view\View;
@@ -20,9 +21,15 @@ class AdminMenuController extends AdminController
     protected string $permKey = 'admin_menu_5';
 
     function index(){
-        $this->requirePerm('view');
         $data = [];
         $data['menu'] = AdminMenu::instance();
+        $data['is_super_admin'] = app()->rbac->isSuperAdmin();
+        $data['page_title'] = '系统菜单设置';
+        $data['page_subtitle'] = '维护后台左侧菜单结构、图标、链接与权限匹配规则';
+        $data['breadcrumbs'] = [
+            ['title' => '控制台', 'url' => Url::action('Index')],
+            ['title' => '系统菜单设置'],
+        ];
         View::render("admin_menu.index",$data);
     }
 
@@ -117,6 +124,7 @@ class AdminMenuController extends AdminController
 
     public function form()
     {
+        $this->requireSuperAdmin();
 
         $data['pid'] = intval(Request::get('pid',0));
         $data['id'] = intval(Request::get('id',0));

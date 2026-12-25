@@ -16,7 +16,7 @@ $typeInfo = $fieldTypes[$type] ?? ['label' => $type, 'icon' => 'fa fa-square'];
 $isOptions = in_array($type, $optionsTypes, true);
 $required = (int)($f['required'] ?? 0);
 ?>
-<div class="field-row border rounded mb-2 bg-white shadow-sm">
+<div class="field-row border rounded mb-2 bg-body shadow-sm">
     <div class="field-row-head d-flex align-items-center px-3 py-2 bg-light-subtle border-bottom">
         <span class="fw-semibold me-2 field-row-title"><?=e($f['field_name'] ?? '新字段')?></span>
         <span class="badge bg-secondary-subtle text-secondary field-row-type"><?=e($typeInfo['label'])?></span>

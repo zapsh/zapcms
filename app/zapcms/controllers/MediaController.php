@@ -22,6 +22,8 @@ use zap\http\Response;
  */
 class MediaController extends UploadController
 {
+    protected string $permKey = 'admin_menu_18';
+
     /** 系统缩略图缓存目录名（禁止操作） */
     private const THUMBS_DIR = 'thumbs';
 
@@ -30,7 +32,18 @@ class MediaController extends UploadController
      */
     public function index()
     {
-        view('media.index', []);
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
+        view('media.index', [
+            'page_title'    => '媒体库',
+            'page_subtitle' => '管理本地与云存储中的图片、文档和媒体资源',
+            'breadcrumbs'   => [
+                ['title' => '控制台', 'url' => url_action('Index')],
+                ['title' => '媒体库'],
+            ],
+            'can_delete'    => $super || $rbac->check('admin_menu_18', 'delete'),
+            'can_upload'    => $super || $rbac->check('admin_menu_18', 'upload_file'),
+        ]);
     }
 
     /**
@@ -239,6 +252,7 @@ class MediaController extends UploadController
      */
     public function delete()
     {
+        $this->requirePerm('delete');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '请求方式错误']);
             return;

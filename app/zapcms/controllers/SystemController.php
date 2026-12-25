@@ -24,7 +24,7 @@ class SystemController extends AdminController
         $keyPrefix = ['website\.', 'upload\.', 'mail\.', 'sms\.'];
         if(Request::isPost()){
             $this->requirePerm('edit');
-            $options = Request::post('options',[]);
+            $options = (array) Request::post('options',[]);
             // 网站网址必须为完整的 http(s):// 地址
             $siteUrl = trim((string)($options['website.url'] ?? ''));
             if ($siteUrl !== '') {
@@ -34,14 +34,18 @@ class SystemController extends AdminController
                 }
                 $options['website.url'] = rtrim($siteUrl, '/');
             }
-            $optionKeys = Option::getKeys($keyPrefix,'REGEXP');
-            foreach ($options as $key=>$value){
-                // SMTP 密码改走加密存储（secret.mail.smtp_pass），不落明文 options
-                if ($key === 'website.smtp_pass') {
-                    continue;
+            if (is_array($options)) {
+                foreach ($options as $key=>$value){
+                    if (!is_string($key) || !preg_match('/^(website|upload|mail|sms)\.[A-Za-z0-9_.]+$/', $key) || !is_scalar($value)) {
+                        continue;
+                    }
+                    // SMTP 密码改走加密存储（secret.mail.smtp_pass），不落明文 options
+                    if ($key === 'website.smtp_pass') {
+                        continue;
+                    }
+                    // upsert：命中 option_name 唯一索引则更新，否则插入（autoload=1）
+                    Option::upsert($key, (string)$value, null, 1);
                 }
-                // upsert：命中 option_name 唯一索引则更新，否则插入（autoload=1）
-                Option::upsert($key,$value,null,1);
             }
             // 服务器设置（server.*）与缓存设置（cache.*）保存到 options 表
             $this->saveServerOptions((array)Request::post('server', []));
@@ -59,6 +63,13 @@ class SystemController extends AdminController
             Response::json(['code'=>0,'msg'=>'保存成功']);
         }
         $data = [
+            'can_edit' => $this->checkPermFor('admin_menu_4', 'edit'),
+            'page_title' => '基础设置',
+            'page_subtitle' => '配置站点信息、上传存储、邮件短信服务与运行参数',
+            'breadcrumbs' => [
+                ['title' => '控制台', 'url' => Url::action('Index')],
+                ['title' => '基础设置'],
+            ],
             'crypto_available' => Crypto::available(),
             'secrets_configured' => self::secretsConfigured(),
             'options'=> Option::getArray($keyPrefix,'REGEXP'),
@@ -249,6 +260,7 @@ class SystemController extends AdminController
             'log_files'  => $viewer->files(),
             'log_dir'    => $viewer->directory(),
             'categories' => ['auth', 'user', 'content', 'system', 'security'],
+            'can_edit'   => $this->checkPermFor('admin_menu_20', 'edit'),
         ]);
     }
 
@@ -348,6 +360,7 @@ class SystemController extends AdminController
      */
     public function logsClear()
     {
+        $this->requirePermFor('admin_menu_20', 'edit', '清空日志');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
             return;
@@ -393,6 +406,7 @@ class SystemController extends AdminController
             'cache_stats'   => \zapcms\services\CacheManager::stats(),
             'cache_driver'  => \zapcms\services\CacheManager::driver(),
             'cache_enabled' => \zapcms\services\CacheManager::enabled(),
+            'can_edit'      => $this->checkPermFor('admin_menu_19', 'edit'),
         ]);
     }
 
@@ -403,6 +417,9 @@ class SystemController extends AdminController
      */
     public function cacheClear()
     {
+        if (!$this->checkPermFor('admin_menu_19', 'edit') && !$this->checkPermFor('admin_menu_4', 'edit')) {
+            $this->requirePermFor('admin_menu_19', 'edit', '清理缓存');
+        }
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
             return;
@@ -443,6 +460,7 @@ class SystemController extends AdminController
      */
     public function mailTest()
     {
+        $this->requirePermFor('admin_menu_4', 'edit', '发送测试邮件');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
             return;
@@ -473,6 +491,7 @@ class SystemController extends AdminController
      */
     public function smsTest()
     {
+        $this->requirePermFor('admin_menu_4', 'edit', '发送测试短信');
         if (!Request::isPost()) {
             Response::json(['code' => 1, 'msg' => '非法请求']);
             return;
@@ -522,6 +541,7 @@ class SystemController extends AdminController
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
                 ['title' => '数据库管理'],
             ],
+            'can_edit' => $this->checkPermFor('admin_menu_14', 'edit'),
         ]);
     }
 
@@ -529,6 +549,11 @@ class SystemController extends AdminController
      * 备份数据库（结构 + 数据）
      */
     public function backup(){
+        $this->requirePermFor('admin_menu_14', 'edit', '备份数据库');
+        if (!Request::isPost()) {
+            Response::json(['code'=>1,'msg'=>'非法请求']);
+            return;
+        }
         $result = Database::backup();
         if($result !== false){
             AdminLog::info(AdminLog::CATEGORY_SYSTEM, '数据库备份', '类型：结构 + 数据，文件：' . basename($result));
@@ -542,6 +567,11 @@ class SystemController extends AdminController
      * 仅备份数据（不含表结构）
      */
     public function backupData(){
+        $this->requirePermFor('admin_menu_14', 'edit', '备份数据');
+        if (!Request::isPost()) {
+            Response::json(['code'=>1,'msg'=>'非法请求']);
+            return;
+        }
         $result = Database::backupData();
         if($result !== false){
             AdminLog::info(AdminLog::CATEGORY_SYSTEM, '数据库备份', '类型：仅数据，文件：' . basename($result));
@@ -580,6 +610,7 @@ class SystemController extends AdminController
                 ['title' => '数据库管理', 'url' => Url::action('System@database')],
                 ['title' => '备份列表'],
             ],
+            'can_edit' => $this->checkPermFor('admin_menu_14', 'edit'),
         ]);
     }
 
@@ -587,6 +618,10 @@ class SystemController extends AdminController
      * 下载备份文件
      */
     public function backupDownload($filename = null){
+        $this->requirePermFor('admin_menu_14', 'edit', '下载数据库备份');
+        if (empty($filename)) {
+            $filename = (string) Request::get('filename', '');
+        }
         if (empty($filename)) {
             Response::json(['code'=>1,'msg'=>'参数错误']);
             return;
@@ -609,6 +644,7 @@ class SystemController extends AdminController
      * 删除备份文件（同时清理元数据 JSON）
      */
     public function backupDelete(){
+        $this->requirePermFor('admin_menu_14', 'edit', '删除备份文件');
         if (!Request::isPost()) {
             Response::json(['code'=>1,'msg'=>'非法请求']);
             return;
@@ -630,6 +666,7 @@ class SystemController extends AdminController
      * 还原数据库（从备份文件）
      */
     public function backupRestore(){
+        $this->requirePermFor('admin_menu_14', 'edit', '还原数据库');
         if (!Request::isPost()) {
             Response::json(['code'=>1,'msg'=>'非法请求']);
             return;
@@ -652,6 +689,7 @@ class SystemController extends AdminController
      * 仅还原数据（跳过建表/删表语句）
      */
     public function backupRestoreData(){
+        $this->requirePermFor('admin_menu_14', 'edit', '还原数据库数据');
         if (!Request::isPost()) {
             Response::json(['code'=>1,'msg'=>'非法请求']);
             return;
@@ -698,7 +736,6 @@ class SystemController extends AdminController
             'page_subtitle' => 'XML 站点地图管理与查看',
             'breadcrumbs'   => [
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
-                ['title' => '设置'],
                 ['title' => 'Sitemap'],
             ],
             'sitemap_index_url' => $siteUrl . '/sitemap.xml',
@@ -714,6 +751,7 @@ class SystemController extends AdminController
     public function slugSettings()
     {
         if (Request::isPost()) {
+            $this->requirePermFor('admin_menu_15', 'edit', '保存 Slug 设置');
             $options = Request::post('options', []);
 
             $allowedKeys = ['slug.separator', 'slug.style', 'slug.max_length', 'slug.baidu_appid'];
@@ -751,9 +789,9 @@ class SystemController extends AdminController
             'page_subtitle'  => '配置 URL 别名生成规则，支持拼音和翻译',
             'breadcrumbs'    => [
                 ['title' => '控制台', 'url' => Url::action('Index')],
-                ['title' => '设置'],
                 ['title' => 'Slug 设置'],
             ],
+            'can_edit'       => $this->checkPermFor('admin_menu_15', 'edit'),
             'slug_separator'    => option('slug.separator', '-'),
             'slug_style'        => option('slug.style', 'default'),
             'slug_max_length'   => option('slug.max_length', '0'),
@@ -799,6 +837,7 @@ class SystemController extends AdminController
     public function permalink()
     {
         if (Request::isPost()) {
+            $this->requirePermFor('admin_menu_12', 'edit', '保存固定链接设置');
             $structure     = Request::post('permalink_structure', '/%node_slug%/');
             $catalogPrefix = Request::post('catalog_prefix', '');
 
@@ -827,9 +866,9 @@ class SystemController extends AdminController
             'page_subtitle' => '自定义网站链接结构，优化 SEO',
             'breadcrumbs'   => [
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
-                ['title' => '设置'],
                 ['title' => '固定链接设置'],
             ],
+            'can_edit'      => $this->checkPermFor('admin_menu_12', 'edit'),
             'current_structure'     => option('permalink.structure', '/%node_slug%/'),
             'current_catalog_prefix' => option('permalink.catalog_prefix', ''),
         ];
@@ -843,6 +882,7 @@ class SystemController extends AdminController
     public function languages()
     {
         if (Request::isPost()) {
+            $this->requirePermFor('admin_menu_25', 'edit', '保存多语言设置');
             $locales = Request::post('locales', []);
             if (!is_array($locales) || $locales === []) {
                 Response::json(['code' => 1, 'msg' => '请至少选择一个语言']);
@@ -893,9 +933,9 @@ class SystemController extends AdminController
             'page_subtitle' => '配置站点支持的语言',
             'breadcrumbs'   => [
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
-                ['title' => '设置'],
                 ['title' => '多语言设置'],
             ],
+            'can_edit'      => $this->checkPermFor('admin_menu_25', 'edit'),
             'locales'         => Locale::all(),
             'default_locale'  => Locale::defaultLocale(),
             'known_locales'   => Locale::knownCodes(),
