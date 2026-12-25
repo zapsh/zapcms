@@ -1089,9 +1089,9 @@ class ZapPackageManager
         }
         $this->deleteDirectory($testDir);
 
-        // 3. 保留站点自身的数据库配置（更新包不应覆盖已安装站点的连接信息）
+        // 3. 保留站点自身的私有配置（app_key、数据库连接与安全配置不被更新包覆盖）
         $protectedFiles = [];
-        foreach (['config/database.php', 'config/backup.database.php'] as $relativePath) {
+        foreach (['config/config.php', 'config/database.php', 'config/backup.database.php', 'config/security.php'] as $relativePath) {
             $absolutePath = APP_ROOT . '/' . $relativePath;
             if (is_file($absolutePath)) {
                 $protectedFiles[$relativePath] = (string)file_get_contents($absolutePath);
@@ -1107,7 +1107,7 @@ class ZapPackageManager
             return ['success' => false, 'message' => '文件覆盖失败，已恢复旧版本'];
         }
 
-        // 4.1 还原被更新包覆盖的数据库配置
+        // 4.1 还原被更新包覆盖的私有配置
         foreach ($protectedFiles as $relativePath => $content) {
             @file_put_contents(APP_ROOT . '/' . $relativePath, $content);
         }
