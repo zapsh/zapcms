@@ -115,6 +115,21 @@
   - 设置页提供「选择图片 / 选择图标」（复用 `Zap.finder` 媒体库选图弹窗与上传，目标使用属性选择器 `[id='website.logo']` 避免点号被解析为 class）、清除按钮（Logo 恢复主题默认、图标留空不自定义）、深浅双色背景 Logo 实时预览与模拟浏览器标签页 Favicon 预览（同步显示站点名称）
   - 新增全局辅助函数 `brand_asset_url()`（本地文件自动追加 `?v=filemtime` 防换图后浏览器缓存旧图/旧图标）、`site_logo_url($default)`、`site_favicon_url()`，并在 `PageTwigExtension` 注册 `site_logo_url` / `site_favicon_url` 供 Twig 主题调用
   - 主题接入：`basic` 与 `zap2026` 布局 `<head>` 在配置了 favicon 时输出 `<link rel="icon">`；`basic` 导航栏、`zap2026` 导航栏与页脚 Logo 改为优先读取 `website.logo`（未设置时保留各自默认 SVG，自定义 Logo 自适应宽度并限最大宽 220px 不变形），Logo `alt` 同步站点名称
+- 后台「系统菜单设置」（`/z-admin/admin-menu`）整体视觉与交互优化，并修复多处菜单数据一致性问题（`AdminMenuController.php`、`views/admin_menu/index.php`、`views/admin_menu/form.php`）：
+  - 修复编辑弹窗保存清空 `show_position` 的隐患（原表单无该字段却强制 `join` 成空串；改为显式勾选「显示位置」胶囊且服务端未提交时保留原值/新增默认 `1,2`）
+  - 修复菜单增删改后左侧边栏不更新（原 `Zap.reload()` 只刷新 `#zContent`；改为整页刷新并通过 `sessionStorage` 保留滚动位置）
+  - 修复行内「保存修改」绕过服务层导致权限注册表标题不同步、允许空标题/非数字排序入库且无操作日志的问题：行内保存仅开放 `title/icon/sort_order` 白名单，先全量校验再事务写入并走 `AdminMenu::update()` 同步 `permissions` 标题/排序，补齐 `AdminLog`；新增 `save()` 非空/长度/整数校验与 `saveAdminMenu()` 字段白名单、`link_type`/`link_target`/`i18n_key` 校验；`remove()` 增加事务包裹与空选择保护
+  - 列表视觉重构：紧凑表格与圆角细边框卡片，子级 L 形层级引导线与 24px 渐进缩进，父级折叠箭头、方形图标按钮、标题输入框按文字宽度自适应（canvas 测量）且 ID 胶囊紧贴标题、外链图标提示；「链接与匹配规则」列展示链接 chip（空链接显示「分组目录」）及下方小字 `active_rule`；右侧操作改为轻量图标按钮组；未选中的批量删除按钮由浅粉色改为中性灰禁用态
+  - 新增搜索筛选（匹配名称/链接/ID，自动带出祖先链路并提示匹配数，筛选时锁定排序调整）、全部展开/全部收起与行级子树折叠、同级上移/下移按钮（整棵子树在 DOM 中原位移动并重排同级 `sort_order`，保持父子连续）、勾选行浅蓝高亮与「删除所选 (N)」计数（全选仅作用于可见行）、行内脏标记（琥珀色输入框/行左条高亮 + 保存按钮变实心蓝带数量角标，只提交改动行，支持 Ctrl+S 保存，空改保存提示）
+  - 菜单表单弹窗：统一输入框圆角（原 select 混用胶囊圆角）、修复新增时 `link_type`/`link_target` 默认值未选中、图标输入框点击改为正常编辑文字（仅点右侧「选择」按钮打开图标库，图标类名实时预览）、上级下拉采用全角缩进 + `└` 树形前缀、翻译 Key 说明补充长度限制、底部保存按钮改为品牌蓝实心主按钮、关闭按钮去聚焦光圈
+- 「编辑/新增菜单」弹窗交互与安全性二次升级（`AdminMenuController.php`、`views/admin_menu/index.php`、`views/admin_menu/form.php`）：
+  - 弹窗头部升级为上下文信息栏：菜单图标徽章（随图标修改实时联动）、`编辑菜单`/`新增子菜单` 标题、`ID #N` 胶囊、位置/上级路径副标题（如「位置：内容管理 / 栏目」）与琥珀色「未保存」状态胶囊；底部左侧增加 `Ctrl+S` 快捷键提示
+  - 顶部新增深色侧边栏实时预览条：菜单名称、图标类名、链接清空后的「分组」徽标与展开箭头实时渲染，支持「高亮态」勾选切换预览品牌蓝激活胶囊与普通样式（预览开关本身不触发脏标记）
+  - 基础信息体验：上级下拉对当前菜单与子孙菜单禁用项分别标注「（当前菜单，不可选）」「（子菜单，不可选）」说明原因；调整上级时显示子树层级归属一并更新的琥珀提示
+  - 链接与分组体验：手动将链接类型切为 `Link` 自动建议 `_blank` 打开（一旦用户手动改过打开方式则不再覆盖）；一键「设为纯分组（清空链接）」；链接留空时明确提示作为纯分组目录而非跳转项
+  - 选中规则增强：支持「根据链接生成」一键推导项目惯例规则（如 `Node@types` → `(node/types[/.]?.*)`）；内置实时规则测试器（自动按链接推导测试对象、小写化 `controller/method`、支持填入 `controller/edit` 或带 `/z-admin` 前缀的 URL 路径、「当前页」按钮取浏览器真实页面路径而非 AJAX 表单路径，即时显示 `✓ 匹配` / `不匹配` / `正则语法错误`）；规则以 `/` 或 `http` 开头时提示 URL 匹配与 RBAC 正则匹配差异；客户端保存前 JS 正则预检 + 服务端按 `RBAC::guard()` 一致的 `#^规则$#i` 包装做 PCRE 语法校验（拦截含未转义 `#` 分隔符等 JS 能过但 PHP 失败的规则），同时补齐弹窗图标长度上限校验
+  - 翻译 Key 实时反馈：直接读取合并后的 `Language::getPaths()` 下 `en/menu.php` 词典，输入即显示「英文环境显示：xxx」绿色译文或「未找到键 menu.xxx，将回退显示…」琥珀警告，修正语言文件路径说明为 `app/zapcms/languages/en/menu.php`；补齐 `en/menu.php` 缺失的 `content_tags => Tags` 词条
+  - 数据安全与快捷键：未保存表单通过官方 `hide.bs.modal` 钩子拦截关闭（覆盖取消、`×`、程序化 hide），弹出 Swal「继续编辑 / 放弃修改」确认且不破坏弹窗状态；弹窗内 `Ctrl+S`（或 `⌘S`）直接触发保存且避免与图标库弹窗、Swal 冲突，弹窗隐藏后完整解绑事件使页面级 `Ctrl+S` 恢复行内保存逻辑；表单新增 `show_position_submitted` 标记，使「显示位置」两个复选框全不勾选时能如实保存为空字符串（未带标记的局部接口调用仍保留原值）
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
 

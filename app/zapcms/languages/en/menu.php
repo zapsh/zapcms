@@ -13,6 +13,7 @@ return [
     'content_catalog'        => 'Categories',
     'content_types'          => 'Content models',
     'content_pages'          => 'Pages',
+    'content_tags'           => 'Tags',
     'settings_node_types'    => 'Content models',
 
     // 外观
