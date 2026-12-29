@@ -460,4 +460,238 @@ if(defined('IN_ZAPCMS') && !defined('IN_ZAPCMS_ADMIN')){
         }
         return $labels;
     }
+
+    /**
+     * 文章详情页扩展数据：所属分类、同分类热门阅读 Top5（排除当前篇）、上一篇/下一篇、标签。
+     * 全部为轻量批量/单条查询并做请求内缓存。
+     */
+    function basic_article_detail_data() {
+        static $cache = null;
+        if ($cache !== null) {
+            return $cache;
+        }
+
+        $curNode = pageState()->node ?: [];
+        $curId   = (int) ($curNode['id'] ?? 0);
+        $curTime = (int) ($curNode['pub_time'] ?? 0);
+        $data    = [
+            'catId'    => 0,
+            'catTitle' => '',
+            'catUrl'   => '',
+            'hot'      => [],
+            'prev'     => null,
+            'next'     => null,
+            'tags'     => [],
+        ];
+
+        try {
+            $paths   = function_exists('catalog_path') ? catalog_path() : [];
+            $lastCat = !empty($paths) ? end($paths) : null;
+            if (!empty($lastCat['id'])) {
+                $data['catId']    = (int) $lastCat['id'];
+                $data['catTitle'] = (string) ($lastCat['title'] ?? '');
+                $data['catUrl']   = smart_node_url([
+                    'node_type' => 'category',
+                    'slug'      => (string) ($lastCat['slug'] ?? ''),
+                    'id'        => (int) $lastCat['id'],
+                ]);
+            }
+        } catch (\Throwable $e) {
+            // 分类路径获取失败时降级为无分类块
+        }
+
+        if ($data['catId'] > 0 && $curId > 0) {
+            try {
+                $hotRows = \zap\DB::table('node_relation', 'nr')
+                    ->join(['node', 'n'], 'nr.node_id=n.id')
+                    ->select('n.id', 'n.title', 'n.slug', 'n.node_type', 'n.hits')
+                    ->where('nr.catalog_id', $data['catId'])
+                    ->where('n.node_type', 'article')->where('n.status', 'publish')
+                    ->whereRaw('n.id <> :cur_id', ['cur_id' => $curId])
+                    ->orderBy('n.hits DESC, n.pub_time DESC, id DESC')
+                    ->limit(5)->get(FETCH_ASSOC) ?: [];
+                foreach ($hotRows as $h) {
+                    $data['hot'][] = [
+                        'title' => (string) $h['title'],
+                        'url'   => smart_node_url($h),
+                        'hits'  => (int) ($h['hits'] ?? 0),
+                    ];
+                }
+            } catch (\Throwable $e) {
+                $data['hot'] = [];
+            }
+
+            // 上一篇：列表排序（pub_time DESC, id DESC）中更靠前的一篇；下一篇：更靠后的一篇
+            foreach ([
+                'prev' => ['(n.pub_time > :p_t1 OR (n.pub_time = :p_t2 AND n.id > :p_id))', ['p_t1' => $curTime, 'p_t2' => $curTime, 'p_id' => $curId], 'n.pub_time ASC, n.id ASC'],
+                'next' => ['(n.pub_time < :n_t1 OR (n.pub_time = :n_t2 AND n.id < :n_id))', ['n_t1' => $curTime, 'n_t2' => $curTime, 'n_id' => $curId], 'n.pub_time DESC, n.id DESC'],
+            ] as $key => $cfg) {
+                try {
+                    $rows = \zap\DB::table('node_relation', 'nr')
+                        ->join(['node', 'n'], 'nr.node_id=n.id')
+                        ->select('n.id', 'n.title', 'n.slug', 'n.node_type')
+                        ->where('nr.catalog_id', $data['catId'])
+                        ->where('n.node_type', 'article')->where('n.status', 'publish')
+                        ->whereRaw($cfg[0], $cfg[1])
+                        ->orderBy($cfg[2])
+                        ->limit(1)->get(FETCH_ASSOC) ?: [];
+                    if (!empty($rows[0])) {
+                        $data[$key] = [
+                            'title' => (string) $rows[0]['title'],
+                            'url'   => smart_node_url($rows[0]),
+                        ];
+                    }
+                } catch (\Throwable $e) {
+                    $data[$key] = null;
+                }
+            }
+        }
+
+        if ($curId > 0) {
+            try {
+                $tagRows = \zapcms\services\Tag::getNodeTags($curId);
+                $searchBase = function_exists('locale_site_url') ? append_url_suffix(locale_site_url('/search')) : '/search.html';
+                foreach (array_slice((array) $tagRows, 0, 8) as $tr) {
+                    $title = trim((string) ($tr['title'] ?? ''));
+                    if ($title === '') continue;
+                    $data['tags'][] = [
+                        'title' => $title,
+                        'url'   => $searchBase . (strpos($searchBase, '?') !== false ? '&' : '?') . 'q=' . rawurlencode($title),
+                    ];
+                }
+            } catch (\Throwable $e) {
+                $data['tags'] = [];
+            }
+        }
+
+        $cache = $data;
+        return $data;
+    }
+
+    /**
+     * 首页「关于我们」富文本整理：提取首图作为独立展示图，清理内联固定宽度/间距/零散 span 拼接为清晰段落。
+     * @param string $rawHtml option('basic_home.about_us') 原始 HTML
+     * @return array ['image' => string, 'content' => string]
+     */
+    function basic_home_about_format($rawHtml) {
+        $raw = trim((string) $rawHtml);
+        $img = '';
+        if ($raw === '') {
+            return ['image' => '', 'content' => ''];
+        }
+        if (preg_match('/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $raw, $m)) {
+            $img = html_entity_decode((string) $m[1], ENT_QUOTES, 'UTF-8');
+        }
+        // 去掉图片标签与空段落
+        $clean = preg_replace('/<img\b[^>]*>/i', '', $raw);
+        $clean = preg_replace('/<p[^>]*>\s*(?:&nbsp;|\xc2\xa0)?\s*<\/p>/i', '', $clean);
+        // 相邻 span 边界视为分段符，去掉外层零散 span 包装
+        $clean = preg_replace('/<\/span>\s*<span[^>]*>/i', '<br><br>', $clean);
+        $clean = preg_replace('/<\/?span[^>]*>/i', '', $clean);
+        // 移除 p 标签上的内联样式（如 margin:0、固定 line-height）并统一换行符
+        $clean = preg_replace('/(<p\b[^>]*?)\s+style="[^"]*"/i', '$1', $clean);
+        $clean = preg_replace('/<br\s*\/?>/i', '<br>', $clean);
+        // 将原有 p 标签统一拆为分段符，最后统一重建为干净的 <p> 段落
+        $clean = preg_replace('/<p[^>]*>/i', '<br><br>', $clean);
+        $clean = str_ireplace('</p>', '', $clean);
+        $clean = str_replace(['&nbsp;', "\xc2\xa0"], ' ', $clean);
+        $clean = trim($clean);
+        if ($clean !== '') {
+            $parts = preg_split('/(?:<br>\s*){2,}/', $clean) ?: [];
+            $paras = [];
+            foreach ($parts as $p) {
+                $p = preg_replace('/^(?:<br>)+|(?:<br>)+$/i', '', trim($p));
+                $p = ltrim($p);
+                if ($p === '' || strip_tags($p) === '') continue;
+                $paras[] = '<p>' . $p . '</p>';
+            }
+            $clean = implode("\n", $paras);
+        }
+        return ['image' => $img, 'content' => $clean];
+    }
+
+    /**
+     * 首页精选产品：按置顶与浏览量/发布时间取前 4 个已发布产品（含价格与所属分类角标），并解析产品列表页链接。
+     */
+    function basic_home_featured_products($limit = 4) {
+        static $cache = [];
+        $key = (int) $limit;
+        if (isset($cache[$key])) {
+            return $cache[$key];
+        }
+
+        $result = ['items' => [], 'listUrl' => ''];
+        try {
+            // 优先从顶部菜单缓存取「产品中心」链接（零额外 SQL）
+            $findMenuUrl = static function (array $items, $titleKw, $urlKw) use (&$findMenuUrl) {
+                foreach ($items as $it) {
+                    if (!is_array($it)) continue;
+                    $t = (string) ($it['title'] ?? '');
+                    $u = (string) ($it['url'] ?? '');
+                    if (($t !== '' && mb_strpos($t, $titleKw) !== false) || ($u !== '' && stripos($u, $urlKw) !== false)) {
+                        return $u;
+                    }
+                    if (!empty($it['children']) && is_array($it['children'])) {
+                        $f = $findMenuUrl($it['children'], $titleKw, $urlKw);
+                        if ($f !== '') return $f;
+                    }
+                }
+                return '';
+            };
+            $result['listUrl'] = $findMenuUrl(nav_menu('top'), '产品中心', 'products');
+
+            $rows = \zap\DB::table('node')
+                ->select('id', 'title', 'slug', 'node_type', 'image', 'excerpt', 'description', 'pub_time', 'hits')
+                ->where('node_type', 'product')->where('status', 'publish')
+                ->orderBy('hits DESC, pub_time DESC, id DESC')
+                ->limit($key)->get(FETCH_ASSOC) ?: [];
+            $rows = \zapcms\services\NodeMeta::attachList($rows, ['price']);
+            $catLabels = function_exists('basic_product_cat_labels') ? basic_product_cat_labels(array_column($rows, 'id')) : [];
+
+            if ($result['listUrl'] === '') {
+                $rootCats = \zap\DB::table('node')
+                    ->select('id', 'title', 'slug')
+                    ->where('node_type', 'category')->where('mime_type', 'product')
+                    ->where('status', 'publish')->where('parent_id', 0)
+                    ->orderBy('sort_order ASC, id ASC')->limit(1)->get(FETCH_ASSOC) ?: [];
+                if (!empty($rootCats[0])) {
+                    $result['listUrl'] = smart_node_url([
+                        'node_type' => 'category',
+                        'slug'      => (string) $rootCats[0]['slug'],
+                        'id'        => (int) $rootCats[0]['id'],
+                    ]);
+                }
+            }
+
+            foreach ($rows as $r) {
+                $img = trim((string) ($r['image'] ?? ''));
+                $src = '';
+                if ($img !== '') {
+                    $k = function_exists('storage_key') ? storage_key($img) : null;
+                    $src = ($k !== null && $k !== '' && function_exists('storage_url')) ? storage_url($k) : $img;
+                }
+                $desc = trim(strip_tags((string) ($r['excerpt'] ?? '')));
+                if ($desc === '') {
+                    $desc = trim(strip_tags((string) ($r['description'] ?? '')));
+                }
+                if (mb_strlen($desc) > 60) {
+                    $desc = mb_substr($desc, 0, 60) . '…';
+                }
+                $priceVal = floatval($r['meta']['price'] ?? 0);
+                $result['items'][] = [
+                    'title'    => (string) $r['title'],
+                    'url'      => smart_node_url($r),
+                    'image'    => $src,
+                    'desc'     => $desc,
+                    'price'    => $priceVal,
+                    'catLabel' => (string) ($catLabels[(int) $r['id']] ?? ''),
+                ];
+            }
+        } catch (\Throwable $e) {
+            // 查询失败时静默返回空列表，首页不显示该区块
+        }
+
+        $cache[$key] = $result;
+        return $result;
+    }
 }

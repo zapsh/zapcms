@@ -169,9 +169,11 @@ class PageState extends ArrayObject
     public function getLatestNews(int $limit = 4): ?array
     {
         if (empty($this['latestNews'])) {
-            $this['latestNews'] = Cache::get('home_latest_news', function () use ($limit) {
+            $this['latestNews'] = Cache::get('home_latest_news_v2_' . $limit, function () use ($limit) {
                 return Node::where('status', Node::STATUS_PUBLISH)
                     ->where('node_type', 'article')
+                    ->orderBy('pub_time', 'DESC')
+                    ->orderBy('id', 'DESC')
                     ->limit($limit)
                     ->get(FETCH_ASSOC);
             }, 300);

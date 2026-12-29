@@ -2405,3 +2405,970 @@ ul.list-inline.post-meta li i { color: #2b5cc5; }
         font-size: 13.5px;
     }
 }
+
+/* ─── 新闻详情页（article.php）：精致阅读卡片 + 热门侧栏 + 上下篇导航 ─── */
+.single-post.news-article {
+    padding: 28px 32px 26px;
+    border: 1px solid #e8eef7;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 4px 20px rgba(15, 41, 71, .04);
+    margin-bottom: 20px;
+}
+.single-post.news-article .entry-header {
+    padding-bottom: 18px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #eef3fa;
+}
+.news-top-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.news-cat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: #eef4ff;
+    color: #2b5cc5;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+}
+.news-cat-pill:hover {
+    background: #dfeaff;
+    color: #1e3f8a;
+    text-decoration: none;
+}
+.news-top-pill {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 6px;
+    border: 1px solid #fde4bf;
+    background: #fff7eb;
+    color: #c27803;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+.single-post.news-article .entry-title {
+    margin: 0 0 12px;
+    font-size: 25px;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: .2px;
+    color: #0f2947;
+}
+.single-post.news-article .entry-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 22px;
+    font-size: 13px;
+    color: #8a94a6;
+}
+.single-post.news-article .entry-meta li i {
+    margin-right: 5px;
+    color: #8fa4c7;
+}
+
+/* 封面舞台：原图按比例完整展示，限制最大高度避免挤掉正文首屏 */
+.single-post.news-article .post-thumbnail {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 0 24px;
+    padding: 12px;
+    border-radius: 12px;
+    background: #f4f8fd;
+    overflow: hidden;
+}
+.single-post.news-article .post-thumbnail img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: 8px;
+}
+.news-thumb-copyright {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, .58);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.single-post.news-article .entry-content {
+    font-size: 15px;
+    line-height: 1.9;
+    color: #3b4a5e;
+}
+.news-article .entry-content p.lead {
+    margin: 0 0 20px;
+    padding: 12px 16px;
+    border-left: 3px solid #2b5cc5;
+    border-radius: 0 8px 8px 0;
+    background: #f7faff;
+    color: #4f5f75;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.8;
+}
+.news-article .entry-content li::marker {
+    color: #2b5cc5;
+}
+
+/* 底部标签与分享操作 */
+.news-footer-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px solid #eef1f7;
+}
+.news-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.news-tags-label {
+    font-size: 13px;
+    color: #7a8699;
+}
+.news-tags-label .fa {
+    color: #8fa4c7;
+    margin-right: 2px;
+}
+.news-tag-pill {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #f3f6fb;
+    color: #5a6a7e;
+    font-size: 12px;
+    line-height: 1.4;
+    text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+}
+.news-tag-pill:hover {
+    background: #eef4ff;
+    color: #2b5cc5;
+    text-decoration: none;
+}
+.news-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+}
+.news-share-btn,
+.news-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 14px;
+    border: 1px solid #dbe5f3;
+    border-radius: 999px;
+    background: #fff;
+    color: #4a5b73;
+    font-size: 12px;
+    line-height: 1.4;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+}
+.news-share-btn:hover,
+.news-back-btn:hover,
+.news-share-btn.copied {
+    border-color: #2b5cc5;
+    background: #f6faff;
+    color: #2b5cc5;
+    text-decoration: none;
+}
+.news-share-btn.copied {
+    border-color: #b7d3a8;
+    background: #f3faf0;
+    color: #3d8b37;
+}
+
+/* 上一篇 / 下一篇 */
+.news-prev-next {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 40px;
+    border: 1px solid #e8eef7;
+    border-radius: 14px;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(15, 41, 71, .04);
+}
+.npn-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    padding: 16px 22px;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .2s ease;
+}
+.npn-item:hover,
+.npn-item:focus {
+    background: #f6faff;
+    text-decoration: none;
+}
+.npn-prev {
+    border-right: 1px solid #eef3fa;
+}
+.npn-next {
+    text-align: right;
+    align-items: flex-end;
+}
+.npn-label {
+    font-size: 12px;
+    color: #8a94a6;
+    line-height: 1.4;
+    transition: color .2s ease;
+}
+.npn-prev .npn-label .fa {
+    margin-right: 3px;
+}
+.npn-next .npn-label .fa {
+    margin-left: 3px;
+}
+.npn-title {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    font-weight: 500;
+    color: #2b3648;
+    transition: color .2s ease;
+}
+.npn-item:hover .npn-label,
+.npn-item:hover .npn-title {
+    color: #2b5cc5;
+}
+.npn-empty,
+.npn-empty:hover {
+    background: #fff;
+    cursor: default;
+}
+.npn-empty .npn-title {
+    color: #b6bfcd;
+    font-weight: 400;
+}
+
+/* 侧栏热门阅读卡片 */
+.sidebar.catalog-nav-aside .widget.news-hot-widget {
+    background: #fff;
+    border: 1px solid #e8eef7;
+    border-radius: 14px;
+    padding: 18px 16px 14px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 20px rgba(15, 41, 71, .04);
+}
+.sidebar.catalog-nav-aside .widget.news-hot-widget h4 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f2947;
+    margin: 0 0 14px 0;
+    padding: 0 2px 12px 2px;
+    border-bottom: 1px solid #eef3fa;
+}
+.sidebar.catalog-nav-aside .widget.news-hot-widget h4::after {
+    display: none;
+}
+.sidebar.catalog-nav-aside .news-hot-widget .nh-h4-icon {
+    color: #e5484d;
+    font-size: 16px;
+}
+.sidebar.catalog-nav-aside .news-hot-widget ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.sidebar.catalog-nav-aside .news-hot-widget ul li {
+    margin-bottom: 4px;
+}
+.sidebar.catalog-nav-aside .news-hot-widget ul li:last-child {
+    margin-bottom: 0;
+}
+.sidebar.catalog-nav-aside .news-hot-widget ul li a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 8px;
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color .2s ease;
+}
+.sidebar.catalog-nav-aside .news-hot-widget ul li a:hover {
+    padding-left: 8px;
+    background: #f5f8fd;
+    color: inherit;
+}
+.nh-rank {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #f1f5fb;
+    color: #7a8699;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 22px;
+    text-align: center;
+}
+.nh-rank-top {
+    background: linear-gradient(135deg, #2b5cc5 0%, #1e3f8a 100%);
+    color: #fff;
+}
+.nh-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.nh-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: #2b3648;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color .2s ease;
+}
+.nh-meta {
+    font-size: 11px;
+    color: #9aa5b5;
+    line-height: 1.3;
+}
+.sidebar.catalog-nav-aside .news-hot-widget .nh-item:hover .nh-title {
+    color: #2b5cc5;
+}
+
+@media (max-width: 767px) {
+    .sidebar.catalog-nav-aside .widget.news-hot-widget {
+        display: none;
+    }
+    .single-post.news-article {
+        padding: 20px 18px 18px;
+        border-radius: 12px;
+    }
+    .single-post.news-article .entry-title {
+        font-size: 20px;
+        line-height: 1.45;
+    }
+    .single-post.news-article .entry-meta {
+        font-size: 12px;
+        gap: 6px 14px;
+    }
+    .single-post.news-article .post-thumbnail {
+        padding: 8px;
+        margin-bottom: 18px;
+    }
+    .single-post.news-article .post-thumbnail img {
+        max-height: 210px;
+    }
+    .single-post.news-article .entry-content {
+        font-size: 14.5px;
+        line-height: 1.85;
+    }
+    .news-article .entry-content p.lead {
+        font-size: 13.5px;
+        padding: 10px 12px;
+    }
+    .news-footer-tools {
+        margin-top: 22px;
+        padding-top: 14px;
+    }
+    .news-prev-next {
+        margin-bottom: 26px;
+        border-radius: 12px;
+    }
+    .npn-item {
+        padding: 12px 14px;
+        gap: 5px;
+    }
+    .npn-title {
+        font-size: 13px;
+    }
+}
+
+/* ─── 首页整体视觉升级（index.php · home-modern） ─── */
+/* 轮播：深蓝商务 banner 上的白色分页点与玻璃感箭头 */
+.home-modern .home-slider .blaze-slide .home-slide-media {
+    display: block;
+    width: 100%;
+    height: 450px;
+}
+.home-modern .home-slider .blaze-pagination button {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.42);
+    box-shadow: 0 1px 4px rgba(7, 22, 46, 0.2);
+}
+.home-modern .home-slider .blaze-pagination button.active {
+    width: 26px;
+    height: 8px;
+    border-radius: 4px;
+    background: #ffffff;
+}
+@media (max-width: 768px) {
+    .home-modern .home-slider .blaze-slide .home-slide-media { height: 250px; }
+}
+.home-modern .home-slider .blaze-prev,
+.home-modern .home-slider .blaze-next {
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+    color: #2b5cc5;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 4px 16px rgba(15, 41, 71, .12);
+}
+.home-modern .home-slider .blaze-prev {
+    left: 24px;
+}
+.home-modern .home-slider .blaze-next {
+    right: 24px;
+}
+
+/* 区块标题通用元素 */
+.home-eyebrow {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2.4px;
+    color: #2b5cc5;
+    text-transform: uppercase;
+    line-height: 1.4;
+}
+.home-sec-h2 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 600;
+    color: #0f2947;
+    line-height: 1.35;
+}
+.home-center-head {
+    text-align: center;
+    margin-bottom: 36px;
+}
+.home-center-head .home-eyebrow {
+    margin-bottom: 8px;
+}
+.home-center-head .home-sec-h2 {
+    display: inline-block;
+    position: relative;
+    padding-bottom: 12px;
+}
+.home-center-head .home-sec-h2::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    width: 34px;
+    height: 3px;
+    margin-left: -17px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #2b5cc5, #4f86e8);
+}
+.home-sec-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+}
+.home-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+    padding: 7px 16px;
+    border: 1px solid #dbe5f3;
+    border-radius: 999px;
+    background: #fff;
+    color: #2b5cc5;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-decoration: none;
+    transition: background-color .2s ease, color .2s ease, border-color .2s ease;
+}
+.home-more-btn:hover,
+.home-more-btn:focus {
+    background: #2b5cc5;
+    border-color: #2b5cc5;
+    color: #fff;
+    text-decoration: none;
+}
+
+/* 关于我们：左图右文双栏 + 长文折叠展开 */
+.about-section.home-about-section {
+    background: #fff;
+    padding: 64px 0 60px;
+}
+.home-about-media {
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid #e8eef7;
+    background: #f4f8fd;
+    box-shadow: 0 12px 32px rgba(15, 41, 71, .08);
+}
+.home-about-media img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 380px;
+    object-fit: cover;
+}
+.home-about-body {
+    padding-left: 8px;
+}
+.home-about-title {
+    position: relative;
+    margin: 0 0 20px;
+    padding-bottom: 12px;
+    font-size: 28px;
+    font-weight: 600;
+    color: #0f2947;
+    line-height: 1.3;
+}
+.home-about-title::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 36px;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #2b5cc5, #4f86e8);
+}
+.about-content.home-about-text {
+    max-width: none;
+    margin: 0;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.9;
+    color: #4a5b73;
+}
+.home-about-text p {
+    margin: 0 0 12px !important;
+    padding: 0 !important;
+    font-size: 14px !important;
+    line-height: 1.9 !important;
+    color: #4a5b73;
+}
+.home-about-text p:last-child {
+    margin-bottom: 0 !important;
+}
+.home-about-text.is-clamped {
+    max-height: 154px;
+    overflow: hidden;
+    position: relative;
+}
+.home-about-text.is-clamped::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, #ffffff 92%);
+    pointer-events: none;
+}
+.home-about-text.is-expanded {
+    max-height: none;
+    overflow: visible;
+}
+.home-about-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    margin-top: 16px;
+}
+.home-about-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 15px;
+    border: 1px solid #dbe5f3;
+    border-radius: 999px;
+    background: #fff;
+    color: #2b5cc5;
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color .2s ease, border-color .2s ease;
+}
+.home-about-toggle:hover {
+    background: #eef4ff;
+    border-color: #b9d0f8;
+}
+.home-about-more-link {
+    font-size: 13px;
+    color: #2b5cc5;
+    font-weight: 500;
+    text-decoration: none;
+}
+.home-about-more-link:hover {
+    color: #1e3f8a;
+    text-decoration: none;
+}
+
+/* 服务项目：柔和浅蓝底 + 轻量圆角图标卡 + 3 行摘要等高 */
+.services.services-modern {
+    background: #f7faff;
+    padding: 64px 0 48px;
+}
+.services-modern .services-grid {
+    row-gap: 0;
+}
+.services-modern .services-col {
+    display: flex;
+}
+.services-modern .service-card {
+    flex: 1;
+    width: 100%;
+    margin: 0 0 24px;
+    padding: 28px 24px 24px;
+    border-radius: 14px;
+    border: 1px solid #e8eef7;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(15, 41, 71, .04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.services-modern .service-card:hover {
+    transform: translateY(-4px);
+    border-color: #c7d8f7;
+    box-shadow: 0 12px 28px rgba(43, 92, 197, .1);
+}
+.services-modern .service-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #eef4ff 0%, #dfeaff 100%);
+    box-shadow: none;
+    transition: background .25s ease, transform .25s ease;
+}
+.services-modern .service-icon i {
+    font-size: 27px;
+    color: #2b5cc5;
+    transition: color .25s ease;
+}
+.services-modern .service-card:hover .service-icon {
+    transform: translateY(-2px);
+    background: linear-gradient(135deg, #2b5cc5 0%, #1e3f8a 100%);
+}
+.services-modern .service-card:hover .service-icon i {
+    color: #fff;
+}
+.services-modern .service-body {
+    width: 100%;
+}
+.services-modern .service-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0f2947;
+    margin: 0 0 10px;
+    line-height: 1.45;
+}
+.services-modern .service-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 69px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.75;
+    color: #6b778c;
+}
+
+/* 精选产品区块 */
+.home-product-section {
+    background: #fff;
+    padding: 64px 0 44px;
+    border-top: 1px solid #eef3fa;
+}
+.home-product-grid {
+    row-gap: 0;
+}
+.home-product-section .home-pd-col {
+    margin-bottom: 20px;
+}
+.home-product-section .pd-card-title a {
+    font-size: 15px;
+}
+
+/* 最新动态：4 列紧凑卡片 + 右上角查看全部 */
+.home-area.home-news-section {
+    background: #f7faff;
+    padding: 64px 0 56px;
+    border-top: 1px solid #eef3fa;
+}
+.home-news-section .home-news-row {
+    row-gap: 0;
+}
+.home-news-col {
+    display: flex;
+    margin-bottom: 20px;
+}
+.home-news-grid .home-news-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e8edf5;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(15, 41, 71, .04);
+    overflow: hidden;
+    transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.home-news-grid .home-news-card:hover {
+    transform: translateY(-4px);
+    border-color: #c7d8f7;
+    box-shadow: 0 12px 28px rgba(15, 41, 71, .09);
+}
+.home-news-card .news-link {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+}
+.home-news-card .news-link:hover,
+.home-news-card .news-link:focus {
+    text-decoration: none;
+}
+.home-news-card .news-image {
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border-radius: 0;
+    background: #eef3fa;
+}
+.home-news-card .news-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform .45s ease;
+}
+.home-news-card .news-link:hover .news-image img {
+    transform: scale(1.05);
+}
+.home-news-card .news-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    padding: 14px 15px 13px;
+}
+.home-news-card .news-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 3em;
+    margin: 0 0 7px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: #1e2b3c;
+}
+.home-news-card .news-link:hover .news-title {
+    color: #2b5cc5;
+}
+.home-news-card .news-excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 0 0 10px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #7a8699;
+}
+.home-news-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.home-news-foot .news-date {
+    display: inline-block;
+    margin: 0;
+    font-size: 12px;
+    color: #8a94a6;
+    font-variant-numeric: tabular-nums;
+}
+.home-news-foot .news-date i {
+    margin-right: 3px;
+    color: #9fb0cb;
+}
+.home-news-more {
+    font-size: 12px;
+    font-weight: 500;
+    color: #2b5cc5;
+}
+
+@media (max-width: 991px) and (min-width: 768px) {
+    .home-about-body {
+        padding-left: 0;
+    }
+    .home-about-title {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 767px) {
+    .home-modern .home-slider .blaze-prev,
+    .home-modern .home-slider .blaze-next {
+        display: none !important;
+    }
+    .about-section.home-about-section {
+        padding: 36px 0 34px;
+    }
+    .home-about-media-col {
+        margin-bottom: 20px;
+    }
+    .home-about-media img {
+        max-height: 240px;
+        object-fit: cover;
+    }
+    .home-about-body {
+        padding-left: 0;
+    }
+    .home-about-title {
+        font-size: 22px;
+        margin-bottom: 16px;
+    }
+    .home-about-text.is-clamped {
+        max-height: 168px;
+    }
+    .services.services-modern,
+    .home-product-section,
+    .home-area.home-news-section {
+        padding: 38px 0 26px;
+    }
+    .home-center-head {
+        margin-bottom: 24px;
+    }
+    .home-sec-h2 {
+        font-size: 21px;
+    }
+    .home-sec-head {
+        margin-bottom: 20px;
+    }
+    .home-more-btn {
+        padding: 5px 12px;
+        font-size: 12px;
+    }
+    /* 服务卡：移动端横向紧凑排列，避免 6 张长卡连续刷屏 */
+    .services-modern .service-card {
+        flex-direction: row;
+        align-items: flex-start;
+        text-align: left;
+        gap: 13px;
+        padding: 16px 16px;
+        margin-bottom: 12px;
+    }
+    .services-modern .service-card:hover {
+        transform: none;
+    }
+    .services-modern .service-icon {
+        flex: 0 0 46px;
+        width: 46px;
+        height: 46px;
+        margin: 0;
+        border-radius: 12px;
+    }
+    .services-modern .service-icon i {
+        font-size: 20px;
+    }
+    .services-modern .service-title {
+        font-size: 14px;
+        margin-bottom: 4px;
+    }
+    .services-modern .service-desc {
+        font-size: 12px;
+        line-height: 1.6;
+        min-height: 0;
+        -webkit-line-clamp: 2;
+    }
+    .home-product-section .home-pd-col {
+        margin-bottom: 12px;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+    .home-product-grid {
+        margin-left: -6px;
+        margin-right: -6px;
+    }
+    .home-news-col {
+        margin-bottom: 12px;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+    .home-news-row {
+        margin-left: -6px;
+        margin-right: -6px;
+    }
+    .home-news-card .news-content {
+        padding: 10px 10px 11px;
+    }
+    .home-news-card .news-title {
+        font-size: 13px;
+        min-height: 2.9em;
+        margin-bottom: 6px;
+    }
+}
+
+@media (max-width: 575px) {
+    .home-news-card .news-excerpt {
+        display: none;
+    }
+    .home-news-more {
+        font-size: 0;
+    }
+    .home-news-more .fa {
+        font-size: 13px;
+    }
+}

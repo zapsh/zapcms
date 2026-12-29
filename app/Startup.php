@@ -145,13 +145,30 @@ class Startup
         // 仅当响应含 <body> 才注入，避免污染 JSON/API 响应。
         if ($previewTheme !== null) {
             ob_start(function (string $html) use ($previewTheme): string {
-                $bar = sprintf(
-                    '<div id="zPreviewBar" style="background:linear-gradient(90deg,#ff6a00,#ffb020);color:#fff;font-size:14px;padding:9px 16px;display:flex;align-items:center;gap:12px;">'
-                    . '<span><i class="fa fa-eye"></i> 正在预览主题 <strong>%s</strong>（非线上正式主题，仅管理员可见）</span>'
-                    . '<a href="?preview_theme=off" style="margin-left:auto;background:rgba(255,255,255,.95);color:#c2410c;padding:5px 14px;border-radius:6px;text-decoration:none;font-weight:600;white-space:nowrap;">退出预览</a>'
-                    . '</div>',
-                    htmlspecialchars($previewTheme, ENT_QUOTES)
-                );
+                $name = htmlspecialchars($previewTheme, ENT_QUOTES);
+                $bar  = '<div id="zPreviewBar" role="status">'
+                    . '<style>'
+                    . '#zPreviewBar{box-sizing:border-box;position:relative;z-index:99999;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:46px;padding:8px 20px;background:rgba(15,23,42,.97);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.08);box-shadow:0 2px 12px rgba(15,23,42,.14);color:#e2e8f0;font:400 13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;text-align:left;}'
+                    . '#zPreviewBar,#zPreviewBar *{box-sizing:border-box;}'
+                    . '#zPreviewBar .zp-left{display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;}'
+                    . '#zPreviewBar .zp-icon{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;background:rgba(59,130,246,.18);color:#60a5fa;}'
+                    . '#zPreviewBar .zp-title{font-weight:600;font-size:13px;color:#f8fafc;letter-spacing:.2px;white-space:nowrap;}'
+                    . '#zPreviewBar .zp-theme{display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(59,130,246,.15);border:1px solid rgba(96,165,250,.32);color:#93c5fd;font-size:12px;font-weight:600;line-height:1.4;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;}'
+                    . '#zPreviewBar .zp-tip{margin:0;padding-left:10px;border-left:1px solid rgba(255,255,255,.14);color:rgba(203,213,225,.62);font-size:12px;white-space:nowrap;}'
+                    . '#zPreviewBar .zp-exit{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#e2e8f0 !important;font-size:12.5px;font-weight:500;line-height:1.4;text-decoration:none !important;cursor:pointer;transition:background .18s ease,border-color .18s ease,color .18s ease;box-shadow:none;}'
+                    . '#zPreviewBar .zp-exit:hover,#zPreviewBar .zp-exit:focus{background:rgba(239,68,68,.18);border-color:rgba(248,113,113,.5);color:#fecaca !important;outline:none;text-decoration:none !important;}'
+                    . '@media (max-width:767px){#zPreviewBar{padding:8px 12px;gap:10px;min-height:42px;}#zPreviewBar .zp-tip{display:none;}#zPreviewBar .zp-title{font-size:12.5px;}#zPreviewBar .zp-theme{max-width:130px;font-size:11.5px;}#zPreviewBar .zp-exit{padding:4px 11px;font-size:12px;}}'
+                    . '</style>'
+                    . '<div class="zp-left">'
+                    . '<span class="zp-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg></span>'
+                    . '<span class="zp-title">正在预览主题</span>'
+                    . '<span class="zp-theme" title="' . $name . '">' . $name . '</span>'
+                    . '<span class="zp-tip">非线上正式主题，仅管理员可见</span>'
+                    . '</div>'
+                    . '<a class="zp-exit" href="?preview_theme=off" title="退出主题预览并恢复正式主题">'
+                    . '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>'
+                    . '<span>退出预览</span></a>'
+                    . '</div>';
                 $out = preg_replace('#<body([^>]*)>#i', '<body$1>' . $bar, $html, 1);
                 return is_string($out) ? $out : $html;
             });
