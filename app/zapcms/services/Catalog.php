@@ -126,12 +126,32 @@ class Catalog extends Category
         if(empty($catalog) || empty($catalog['path'])){
             return [];
         }
-        $ids = array_filter(explode(',',$catalog['path']));
+        $ids = array_values(array_filter(array_map('intval', explode(',',$catalog['path']))));
         if(empty($ids)){
             return [];
         }
-        return $this->getAll([
+        // 路径内所有节点均已在请求级缓存时（如一级栏目仅含自身）直接组装，零额外 SQL
+        $cachedIds = array_map('intval', array_keys($this->rowCache));
+        if (empty(array_diff($ids, $cachedIds))) {
+            $cached = [];
+            foreach ($ids as $id) {
+                if (!empty($this->rowCache[$id])) {
+                    $cached[] = $this->rowCache[$id];
+                }
+            }
+            return $cached;
+        }
+        $rows = $this->getAll([
             [$this->primaryKey,'IN',$ids]
-        ]);
+        ]) ?: [];
+        foreach ($rows as $r) {
+            $this->primeRowCache($r);
+        }
+        // 按 path 祖先顺序排列，确保面包屑由根到叶
+        $order = array_flip($ids);
+        usort($rows, function ($a, $b) use ($order) {
+            return ($order[(int)($a['id'] ?? 0)] ?? 0) <=> ($order[(int)($b['id'] ?? 0)] ?? 0);
+        });
+        return $rows;
     }
 }

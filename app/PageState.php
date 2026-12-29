@@ -476,8 +476,8 @@ class PageState extends ArrayObject
             return [];
         }
 
-        // 仅查当前栏目的直接子栏目：node_type='category' AND parent_id=当前栏目 id
-        $children = $catalog->getChildren($currentId);
+        // 仅查当前栏目的直接子栏目：node_type='category' AND parent_id=当前栏目 id（排除未发布）
+        $children = $catalog->getChildren($currentId, ['status' => 'publish']);
 
         // 叶子栏目兜底：改查父栏目的子栏目（同级导航），仍只是一次定向查询，不加载整棵树
         if ($children === []) {
@@ -489,7 +489,7 @@ class PageState extends ArrayObject
                 $parentId = (int) ($paths[count($paths) - 2]['id'] ?? 0);
             }
             if ($parentId > 0) {
-                $children = $catalog->getChildren($parentId);
+                $children = $catalog->getChildren($parentId, ['status' => 'publish']);
             }
         }
         if ($children === []) {

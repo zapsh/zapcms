@@ -2,7 +2,7 @@
     "name": "zap2026",
     "label": "Zap2026 主题",
     "version": "1.0.0",
-    "description": "基于内置 basic 主题，使用 Twig 模板引擎重写的现代化企业官网主题。炽焰橙视觉风格，基于 Bootstrap 5，支持文章 / 产品 / FAQ / 单页等模型，适合企业官网、产品展示等场景。",
+    "description": "基于内置 basic 主题，使用 Twig 模板引擎重写的现代化企业官网主题。商务宝蓝视觉风格，基于 Bootstrap 5，支持文章 / 产品 / FAQ / 单页等模型，适合企业官网、产品展示等场景。",
     "author": "ZAP CMS",
     "options": {
         "zap2026_home.slide": "",

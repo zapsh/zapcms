@@ -25,8 +25,29 @@ if (!in_array($style, ['card', 'list', 'list_image', 'list_multi_image', 'mixed'
                     <?php if (trim($adv) !== ''): ?>
                         <?php echo $adv; ?>
                     <?php else: ?>
+                        <?php if (in_array($style, ['list', 'list_multi_image'], true)): ?>
+                            <?php
+                            $nlCat   = pageState()->catalog ?: (pageState()->node ?: []);
+                            $nlTitle = trim((string) ($nlCat['title'] ?? '')) ?: '资讯列表';
+                            $nlDesc  = trim(strip_tags((string) ($nlCat['description'] ?? '')));
+                            $nlTotal = (!empty($page) && is_object($page) && method_exists($page, 'total')) ? (int) $page->total() : count($nodes);
+                            ?>
+                            <div class="news-list-head">
+                                <div class="nl-head-icon" aria-hidden="true"><i class="fa fa-newspaper-o"></i></div>
+                                <div class="nl-head-body">
+                                    <div class="nl-head-title-row">
+                                        <h1 class="nl-head-title"><?php echo htmlspecialchars($nlTitle); ?></h1>
+                                        <span class="nl-head-count">共 <?php echo number_format($nlTotal); ?> 篇</span>
+                                    </div>
+                                    <?php if ($nlDesc !== ''): ?>
+                                        <p class="nl-head-desc"><?php echo htmlspecialchars($nlDesc); ?></p>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
                         <?php if (empty($nodes)): ?>
-                            <div class="col-sm-12">
+                            <div class="col-sm-12 news-empty-card">
+                                <i class="fa fa-inbox"></i>
                                 <p><?php echo __t('front.no_content', '暂无内容'); ?></p>
                             </div>
                         <?php elseif ($style === 'card'): ?>
@@ -51,16 +72,27 @@ if (!in_array($style, ['card', 'list', 'list_image', 'list_multi_image', 'mixed'
                                 <?php endforeach; ?>
                             </div>
                         <?php elseif ($style === 'list'): ?>
-                            <div class="list-group list-style-list">
-                                <?php foreach ($nodes as $node): ?>
-                                <a href="<?php echo smart_node_url($node); ?>" class="list-group-item list-group-item-action border-0 border-bottom py-2">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="fw-semibold">
-                                            <?php if (!empty($node['is_top'])): ?><span class="badge bg-warning text-dark me-1 align-middle"><?php echo __t('front.top', '置顶'); ?></span><?php endif; ?>
-                                            <?php echo htmlspecialchars($node['title']); ?>
+                            <div class="list-style-list news-list-card">
+                                <?php foreach ($nodes as $node):
+                                    $nlUrl  = smart_node_url($node);
+                                    $nlEx   = trim(strip_tags((string) ($node['excerpt'] ?? '')));
+                                    $nlDesc = ($nlEx !== '' ? $nlEx : trim(strip_tags((string) ($node['description'] ?? ''))));
+                                    if (mb_strlen($nlDesc) > 90) { $nlDesc = mb_substr($nlDesc, 0, 90) . '…'; }
+                                ?>
+                                <a href="<?php echo $nlUrl; ?>" class="news-list-row">
+                                    <span class="nl-main">
+                                        <span class="nl-title">
+                                            <?php if (!empty($node['is_top'])): ?><span class="nl-top-badge"><?php echo __t('front.top', '置顶'); ?></span><?php endif; ?>
+                                            <span class="nl-title-text"><?php echo htmlspecialchars($node['title']); ?></span>
                                         </span>
-                                        <small class="text-muted"><i class="fa fa-calendar me-1"></i><?php echo date('Y-m-d', intval($node['pub_time'] ?? 0)); ?></small>
-                                    </div>
+                                        <?php if ($nlDesc !== ''): ?>
+                                        <span class="nl-desc"><?php echo htmlspecialchars($nlDesc); ?></span>
+                                        <?php endif; ?>
+                                    </span>
+                                    <span class="nl-meta">
+                                        <time class="nl-date"><i class="fa fa-calendar-o"></i><?php echo date('Y-m-d', intval($node['pub_time'] ?? 0)); ?></time>
+                                        <i class="fa fa-angle-right nl-arrow" aria-hidden="true"></i>
+                                    </span>
                                 </a>
                                 <?php endforeach; ?>
                             </div>
@@ -73,14 +105,30 @@ if (!in_array($style, ['card', 'list', 'list_image', 'list_multi_image', 'mixed'
                         <?php elseif ($style === 'list_multi_image'): ?>
                             <div class="row list-style-multi">
                                 <?php foreach ($nodes as $node):
-                                    $imgW = \zapcms\services\NodeType::getConfig($node['node_type'] ?? 'article', 'list_image_width', 270);
-                                    $imgH = \zapcms\services\NodeType::getConfig($node['node_type'] ?? 'article', 'list_image_height', 210);
+                                    $imgW   = \zapcms\services\NodeType::getConfig($node['node_type'] ?? 'article', 'list_image_width', 270);
+                                    $imgH   = \zapcms\services\NodeType::getConfig($node['node_type'] ?? 'article', 'list_image_height', 210);
+                                    $ngUrl  = smart_node_url($node);
+                                    $ngEx   = trim(strip_tags((string) ($node['excerpt'] ?? '')));
+                                    $ngDesc = ($ngEx !== '' ? $ngEx : trim(strip_tags((string) ($node['description'] ?? ''))));
+                                    if (mb_strlen($ngDesc) > 60) { $ngDesc = mb_substr($ngDesc, 0, 60) . '…'; }
                                 ?>
-                                <div class="col-6 col-md-4 mb-3">
-                                    <a href="<?php echo smart_node_url($node); ?>" class="zap-grid-card">
-                                        <img class="zap-list-grid-img" src="<?php echo \zapcms\helpers\ThumbHelper::thumb($node['image'] ?? '', $imgW, $imgH); ?>" alt="<?php echo htmlspecialchars($node['title']); ?>" loading="lazy" />
-                                        <span class="zap-grid-title"><?php echo htmlspecialchars($node['title']); ?></span>
-                                    </a>
+                                <div class="col-12 col-sm-6 col-md-4 zap-grid-col">
+                                    <article class="zap-grid-card">
+                                        <a href="<?php echo $ngUrl; ?>" class="zap-grid-thumb">
+                                            <img class="zap-list-grid-img" src="<?php echo \zapcms\helpers\ThumbHelper::thumb($node['image'] ?? '', $imgW, $imgH); ?>" alt="<?php echo htmlspecialchars($node['title']); ?>" loading="lazy" />
+                                            <?php if (!empty($node['is_top'])): ?><span class="zap-grid-top-badge"><?php echo __t('front.top', '置顶'); ?></span><?php endif; ?>
+                                        </a>
+                                        <div class="zap-grid-body">
+                                            <h3 class="zap-grid-title"><a href="<?php echo $ngUrl; ?>"><?php echo htmlspecialchars($node['title']); ?></a></h3>
+                                            <?php if ($ngDesc !== ''): ?>
+                                            <p class="zap-grid-desc"><?php echo htmlspecialchars($ngDesc); ?></p>
+                                            <?php endif; ?>
+                                        </div>
+                                        <div class="zap-grid-foot">
+                                            <span><?php echo date('Y-m-d', intval($node['pub_time'] ?? 0)); ?></span>
+                                            <a href="<?php echo $ngUrl; ?>" class="zap-grid-more">详情 <i class="fa fa-angle-right"></i></a>
+                                        </div>
+                                    </article>
                                 </div>
                                 <?php endforeach; ?>
                             </div>

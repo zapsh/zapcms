@@ -22,45 +22,153 @@ class SystemController extends AdminController
     function settings(){
         // 基础设置同时管理：站点信息（website.*）、文件上传（upload.*）、邮件（mail.*）、短信（sms.*）
         $keyPrefix = ['website\.', 'upload\.', 'mail\.', 'sms\.'];
+        $scopeDefs = self::settingsScopeDefinitions();
         if(Request::isPost()){
             $this->requirePerm('edit');
-            $options = (array) Request::post('options',[]);
-            // 网站网址必须为完整的 http(s):// 地址
-            $siteUrl = trim((string)($options['website.url'] ?? ''));
-            if ($siteUrl !== '') {
-                if (!preg_match('#^https?://#i', $siteUrl) || filter_var($siteUrl, FILTER_VALIDATE_URL) === false) {
-                    Response::json(['code' => 1, 'msg' => '网站网址必须是完整的 http:// 或 https:// 地址，例如 https://example.com']);
+            $scope = trim((string)Request::post('scope', ''));
+            if ($scope !== '' && !isset($scopeDefs[$scope])) {
+                Response::json(['code' => 1, 'msg' => '未知的设置分组']);
+                return;
+            }
+            $sections = $scope !== '' ? $scopeDefs[$scope]['sections'] : ['options', 'server', 'cache'];
+            if ($scope !== '') {
+                $allowedOptionKeys = $scopeDefs[$scope]['options'];
+            } else {
+                $allowedOptionKeys = [];
+                foreach ($scopeDefs as $def) {
+                    $allowedOptionKeys = array_merge($allowedOptionKeys, $def['options']);
+                }
+            }
+
+            // 1. 过滤并校验 options（先完成全部校验，再统一写库，避免半截保存）
+            $rawOptions = Request::post('options', []);
+            $options = [];
+            foreach ((is_array($rawOptions) ? $rawOptions : []) as $key => $value) {
+                if (in_array($key, $allowedOptionKeys, true) && is_scalar($value) && $key !== 'website.smtp_pass') {
+                    $options[$key] = (string)$value;
+                }
+            }
+            [$options, $optErr] = self::normalizeSettingsOptions($options);
+            if ($optErr !== null) {
+                Response::json(['code' => 1, 'msg' => $optErr]);
+                return;
+            }
+
+            // 2. 服务器设置（含后台前缀保留词/格式校验）
+            $rawServer = Request::post('server', []);
+            $serverInput = is_array($rawServer) ? $rawServer : [];
+            $adminPrefixChanged = false;
+            $newPrefix = '';
+            if (in_array('server', $sections, true) && array_key_exists('admin_prefix', $serverInput)) {
+                $newPrefix = trim(ltrim(trim((string)$serverInput['admin_prefix']), '/'));
+                if (!preg_match('/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/', $newPrefix)) {
+                    Response::json(['code' => 1, 'msg' => '后台路径前缀须以字母或数字开头，由 1-32 位字母、数字、短横线(-)或下划线(_)组成']);
                     return;
                 }
-                $options['website.url'] = rtrim($siteUrl, '/');
+                $reserved = ['api', 'install', 'index.php', 'assets', 'static', 'storage', 'vendor', 'themes'];
+                if (in_array(strtolower($newPrefix), $reserved, true)) {
+                    Response::json(['code' => 1, 'msg' => '后台路径前缀「' . $newPrefix . '」与系统内置路径冲突，请换一个前缀']);
+                    return;
+                }
+                $serverInput['admin_prefix'] = $newPrefix;
+                $oldPrefix = trim((string)option('server.admin_prefix', 'z-admin'), '/');
+                $adminPrefixChanged = ($newPrefix !== $oldPrefix);
             }
-            if (is_array($options)) {
-                foreach ($options as $key=>$value){
-                    if (!is_string($key) || !preg_match('/^(website|upload|mail|sms)\.[A-Za-z0-9_.]+$/', $key) || !is_scalar($value)) {
-                        continue;
-                    }
-                    // SMTP 密码改走加密存储（secret.mail.smtp_pass），不落明文 options
-                    if ($key === 'website.smtp_pass') {
-                        continue;
-                    }
-                    // upsert：命中 option_name 唯一索引则更新，否则插入（autoload=1）
-                    Option::upsert($key, (string)$value, null, 1);
+
+            // 3. 缓存设置参数校验
+            $rawCache = Request::post('cache', []);
+            $cacheInput = is_array($rawCache) ? $rawCache : [];
+            if (in_array('cache', $sections, true)) {
+                if (isset($cacheInput['redis_port']) && filter_var($cacheInput['redis_port'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]) === false) {
+                    Response::json(['code' => 1, 'msg' => 'Redis 端口必须是 1-65535 的整数']);
+                    return;
+                }
+                if (isset($cacheInput['redis_database']) && filter_var($cacheInput['redis_database'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 15]]) === false) {
+                    Response::json(['code' => 1, 'msg' => 'Redis 数据库索引须为 0-15 的整数']);
+                    return;
+                }
+                if (isset($cacheInput['ttl']) && filter_var($cacheInput['ttl'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+                    Response::json(['code' => 1, 'msg' => '缓存过期时间须为不小于 0 的整数']);
+                    return;
                 }
             }
-            // 服务器设置（server.*）与缓存设置（cache.*）保存到 options 表
-            $this->saveServerOptions((array)Request::post('server', []));
-            $this->saveCacheOptions((array)Request::post('cache', []));
-            // 敏感值（云密钥 / SMTP 密码 / Redis 密码等）用 app_key 加密后写入 options 表
-            $this->saveSecrets((array)Request::post('secrets', []), (array)Request::post('secrets_clear', []));
-            // 清除相关配置缓存，使新设置立即生效
-            \zap\facades\Cache::delete('_opts_server');
-            \zap\facades\Cache::delete('_opts_cache');
-            \zap\facades\Cache::delete('_opts_website');
-            \zap\facades\Cache::delete('_opts_upload');
+
+            // 4. 敏感值按分组隔离；未配置 app_key 时拒绝任何非空写入并明确报错（不再静默成功）
+            $allowedGroups = $scope !== '' ? $scopeDefs[$scope]['secret_groups'] : array_keys(self::secretGroups());
+            $allGroupsMap = self::secretGroups();
+            $allowedSecretFields = [];
+            foreach ($allowedGroups as $g) {
+                $allowedSecretFields = array_merge($allowedSecretFields, $allGroupsMap[$g] ?? []);
+            }
+            $rawSecrets = Request::post('secrets', []);
+            $secretsInput = [];
+            foreach ((is_array($rawSecrets) ? $rawSecrets : []) as $field => $value) {
+                if (is_string($field) && in_array($field, $allowedSecretFields, true) && is_scalar($value)) {
+                    $secretsInput[$field] = (string)$value;
+                }
+            }
+            $rawClear = Request::post('secrets_clear', []);
+            $clearInput = [];
+            foreach ((is_array($rawClear) ? $rawClear : []) as $g) {
+                if (is_string($g) && in_array($g, $allowedGroups, true)) {
+                    $clearInput[$g] = $g;
+                }
+            }
+            $clearInput = array_values($clearInput);
+
+            $hasSecretChange = !empty($clearInput);
+            foreach ($secretsInput as $val) {
+                if (trim($val) !== '') {
+                    $hasSecretChange = true;
+                }
+                if (mb_strlen(trim($val)) > 1024) {
+                    Response::json(['code' => 1, 'msg' => '单个密钥长度不能超过 1024 字符']);
+                    return;
+                }
+            }
+            if ($hasSecretChange && !Crypto::available()) {
+                Response::json(['code' => 1, 'msg' => '未配置 app_key，无法加密保存或清除密钥，请先配置 config/app_key 后重试（本次未保存任何修改）']);
+                return;
+            }
+
+            // 5. 按分组写入
+            if (in_array('options', $sections, true)) {
+                foreach ($options as $key => $value) {
+                    Option::upsert($key, $value, null, 1);
+                }
+            }
+            if (in_array('server', $sections, true)) {
+                $this->saveServerOptions($serverInput);
+            }
+            if (in_array('cache', $sections, true)) {
+                $this->saveCacheOptions($cacheInput);
+            }
+            $this->saveSecrets($secretsInput, $clearInput);
+
+            // 清除相关配置缓存（含 mail/sms 分组缓存），使新设置立即生效
+            foreach (['_opts_server', '_opts_cache', '_opts_website', '_opts_upload', '_opts_mail', '_opts_sms'] as $cacheKey) {
+                \zap\facades\Cache::delete($cacheKey);
+            }
             // 存储参数可能变化，丢弃已缓存的驱动实例
             \zapcms\services\storage\StorageManager::forget();
-            AdminLog::info(AdminLog::CATEGORY_SYSTEM, '保存系统设置', '站点信息 / 服务器 / 缓存设置已更新');
-            Response::json(['code'=>0,'msg'=>'保存成功']);
+
+            $scopeTitles = [
+                'general' => '站点设置', 'third-party' => '统计与嵌入代码', 'smtp' => '邮件设置',
+                'sms' => '短信设置', 'upload' => '文件上传', 'server' => '系统设置', 'cache' => '缓存设置',
+            ];
+            $scopeTitle = $scopeTitles[$scope] ?? '全部设置';
+            AdminLog::info(AdminLog::CATEGORY_SYSTEM, '保存系统设置', $scopeTitle . ' 已更新');
+
+            $respData = ['scope' => $scope];
+            $respMsg = '保存成功';
+            if ($adminPrefixChanged) {
+                $respMsg = '保存成功，后台访问地址前缀已变更';
+                $respData['admin_prefix_changed'] = true;
+                $respData['admin_prefix'] = $newPrefix;
+                $respData['new_admin_url'] = rtrim((string)base_url(), '/') . '/' . $newPrefix . '/system/settings';
+            }
+            Response::json(['code' => 0, 'msg' => $respMsg, 'data' => $respData]);
+            return;
         }
         $data = [
             'can_edit' => $this->checkPermFor('admin_menu_4', 'edit'),
@@ -87,11 +195,193 @@ class SystemController extends AdminController
                 'ttl' => option('cache.ttl', config('cache.ttl', 0)),
                 'redis_host' => option('cache.redis_host', config('cache.redis.host', '127.0.0.1')),
                 'redis_port' => option('cache.redis_port', config('cache.redis.port', 6379)),
-                'redis_password' => option('cache.redis_password', config('cache.redis.password', '')),
                 'redis_database' => option('cache.redis_database', config('cache.redis.database', 0)),
             ],
         ];
         View::render("system.settings",$data);
+    }
+
+    /**
+     * 基础设置各标签页（scope）允许的 options 键、敏感密钥分组与写入分区。
+     */
+    private static function settingsScopeDefinitions(): array
+    {
+        return [
+            'general' => [
+                'options' => [
+                    'website.title', 'website.slogan', 'website.url', 'website.keywords',
+                    'website.description', 'website.icp', 'website.copyright', 'website.address',
+                    'website.tel', 'website.email', 'website.market_api',
+                ],
+                'secret_groups' => [],
+                'sections' => ['options'],
+            ],
+            'third-party' => [
+                'options' => ['website.head_script', 'website.foot_script'],
+                'secret_groups' => [],
+                'sections' => ['options'],
+            ],
+            'smtp' => [
+                'options' => [
+                    'mail.default', 'mail.failover', 'website.smtp_host', 'website.smtp_port',
+                    'website.smtp_encryption', 'website.smtp_user', 'website.smtp_from',
+                    'website.smtp_from_name', 'mail.sendgrid_from', 'mail.mailgun_domain',
+                    'mail.mailgun_region', 'mail.mailgun_from', 'mail.resend_from',
+                    'mail.tencent_from', 'mail.tencent_region', 'mail.aliyun_from', 'mail.aliyun_tag',
+                ],
+                'secret_groups' => ['mail_smtp', 'mail_sendgrid', 'mail_mailgun', 'mail_resend', 'mail_tencent', 'mail_aliyun'],
+                'sections' => ['options'],
+            ],
+            'sms' => [
+                'options' => [
+                    'sms.default', 'sms.failover', 'sms.tencent_app_id', 'sms.tencent_sign',
+                    'sms.tencent_region', 'sms.aliyun_sign',
+                ],
+                'secret_groups' => ['sms_tencent', 'sms_aliyun'],
+                'sections' => ['options'],
+            ],
+            'upload' => [
+                'options' => [
+                    'upload.extensions', 'upload.max_size', 'upload.name_rule', 'upload.url_mode',
+                    'upload.storage_mode', 'upload.cloud_driver', 'upload.public_base',
+                    'upload.oss_bucket', 'upload.oss_endpoint', 'upload.oss_base_url', 'upload.oss_prefix',
+                    'upload.cos_bucket', 'upload.cos_region', 'upload.cos_base_url', 'upload.cos_prefix', 'upload.cos_thumb',
+                    'upload.r2_account_id', 'upload.r2_bucket', 'upload.r2_base_url', 'upload.r2_prefix', 'upload.r2_thumb',
+                ],
+                'secret_groups' => ['oss', 'cos', 'r2'],
+                'sections' => ['options'],
+            ],
+            'server' => [
+                'options' => [],
+                'secret_groups' => [],
+                'sections' => ['server'],
+            ],
+            'cache' => [
+                'options' => [],
+                'secret_groups' => ['cache'],
+                'sections' => ['cache'],
+            ],
+        ];
+    }
+
+    /**
+     * 规范化并校验提交的 options；返回 [规范化后的数组, 错误信息(null 表示通过)]。
+     */
+    private static function normalizeSettingsOptions(array $options): array
+    {
+        $err = static fn(string $m) => [null, $m];
+        $httpUrl = static function (string $url): bool {
+            return preg_match('#^https?://#i', $url) === 1 && filter_var($url, FILTER_VALIDATE_URL) !== false;
+        };
+        $lengthChecks = [
+            'website.slogan' => [100, '网站副标题不能超过 100 字'],
+            'website.icp' => [100, 'ICP 备案信息不能超过 100 字'],
+            'website.copyright' => [200, '版权信息不能超过 200 字'],
+            'website.address' => [200, '公司地址不能超过 200 字'],
+            'website.tel' => [50, '联系电话不能超过 50 字'],
+        ];
+        foreach ($lengthChecks as $key => [$max, $msg]) {
+            if (isset($options[$key])) {
+                $options[$key] = trim($options[$key]);
+                if (mb_strlen($options[$key]) > $max) {
+                    return $err($msg);
+                }
+            }
+        }
+        if (isset($options['website.title'])) {
+            $options['website.title'] = trim($options['website.title']);
+            if ($options['website.title'] === '') {
+                return $err('站点名称不能为空');
+            }
+            if (mb_strlen($options['website.title']) > 100) {
+                return $err('站点名称不能超过 100 字');
+            }
+        }
+        if (isset($options['website.url'])) {
+            $siteUrl = trim($options['website.url']);
+            if ($siteUrl !== '') {
+                if (!$httpUrl($siteUrl) || mb_strlen($siteUrl) > 255) {
+                    return $err('网站网址必须是完整的 http:// 或 https:// 地址，例如 https://example.com');
+                }
+                $options['website.url'] = rtrim($siteUrl, '/');
+            } else {
+                $options['website.url'] = '';
+            }
+        }
+        if (isset($options['website.keywords'])) {
+            $parts = array_filter(array_map('trim', explode(',', str_replace('，', ',', $options['website.keywords']))), static fn($v) => $v !== '');
+            $parts = array_values(array_unique($parts));
+            $joined = implode(',', $parts);
+            if (mb_strlen($joined) > 200) {
+                return $err('网站关键词合计不能超过 200 字');
+            }
+            $options['website.keywords'] = $joined;
+        }
+        if (isset($options['website.description'])) {
+            $options['website.description'] = trim($options['website.description']);
+            if (mb_strlen($options['website.description']) > 200) {
+                return $err('网站简介不能超过 200 字');
+            }
+        }
+        if (isset($options['website.email'])) {
+            $options['website.email'] = trim($options['website.email']);
+            if ($options['website.email'] !== '' && filter_var($options['website.email'], FILTER_VALIDATE_EMAIL) === false) {
+                return $err('联系邮箱格式不正确，请输入有效的邮箱地址');
+            }
+        }
+        if (isset($options['website.market_api'])) {
+            $api = trim($options['website.market_api']);
+            if ($api !== '') {
+                if (!$httpUrl($api) || mb_strlen($api) > 255) {
+                    return $err('插件市场数据源必须是完整的 http:// 或 https:// 地址');
+                }
+                $options['website.market_api'] = rtrim($api, '/');
+            } else {
+                $options['website.market_api'] = '';
+            }
+        }
+        if (isset($options['website.smtp_port']) && $options['website.smtp_port'] !== '') {
+            if (filter_var($options['website.smtp_port'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]) === false) {
+                return $err('SMTP 端口必须是 1-65535 的整数');
+            }
+        }
+        if (isset($options['upload.max_size']) && $options['upload.max_size'] !== '') {
+            if (filter_var($options['upload.max_size'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 10240]]) === false) {
+                return $err('单个文件大小上限须为 1-10240 之间的整数（MB）');
+            }
+        }
+        foreach (['head_script' => '顶部代码', 'foot_script' => '底部代码'] as $field => $label) {
+            $key = 'website.' . $field;
+            if (isset($options[$key]) && mb_strlen($options[$key]) > 100000) {
+                return $err($label . '内容过长（最多 10 万字符）');
+            }
+        }
+
+        // 邮件/短信默认与备用服务商白名单、去重、剔除与默认项重复
+        $mailProviders = ['smtp', 'sendgrid', 'mailgun', 'resend', 'tencent', 'aliyun'];
+        $smsProviders = ['tencent', 'aliyun'];
+        if (isset($options['mail.default']) && !in_array($options['mail.default'], $mailProviders, true)) {
+            return $err('无效的默认邮件服务商');
+        }
+        if (isset($options['sms.default']) && !in_array($options['sms.default'], $smsProviders, true)) {
+            return $err('无效的默认短信服务商');
+        }
+        foreach ([['mail.failover', 'mail.default', $mailProviders, 'smtp'], ['sms.failover', 'sms.default', $smsProviders, 'tencent']] as [$foKey, $defKey, $whitelist, $fallbackDef]) {
+            if (isset($options[$foKey])) {
+                $def = $options[$defKey] ?? (string)option($defKey, $fallbackDef);
+                $rawList = is_array($options[$foKey]) ? $options[$foKey] : explode(',', str_replace('，', ',', (string)$options[$foKey]));
+                $clean = [];
+                foreach ($rawList as $item) {
+                    $item = trim((string)$item);
+                    if ($item !== '' && in_array($item, $whitelist, true) && $item !== $def && !in_array($item, $clean, true)) {
+                        $clean[] = $item;
+                    }
+                }
+                $options[$foKey] = implode(',', $clean);
+            }
+        }
+
+        return [$options, null];
     }
 
     /**

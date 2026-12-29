@@ -16,7 +16,7 @@ $catalogMenu = nav_menu('top');
         line-height: 1;
         font-weight: 700;
         letter-spacing: 8px;
-        background: linear-gradient(135deg, #1e6bff 0%, #24d4ff 100%);
+        background: linear-gradient(135deg, #2b5cc5 0%, #4f86e8 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         background-clip: text;
@@ -24,7 +24,7 @@ $catalogMenu = nav_menu('top');
     }
     .error-404-icon {
         font-size: 40px;
-        color: #1e6bff;
+        color: #2b5cc5;
         margin-bottom: 20px;
     }
     .error-404-title {
@@ -52,7 +52,7 @@ $catalogMenu = nav_menu('top');
         font-size: 15px;
     }
     .error-404-actions .btn-back {
-        background: linear-gradient(135deg, #1e6bff 0%, #0a3fa8 100%);
+        background: linear-gradient(135deg, #2b5cc5 0%, #1e3f8a 100%);
         border-color: transparent;
         color: #fff;
     }
@@ -73,15 +73,15 @@ $catalogMenu = nav_menu('top');
         display: inline-block;
         margin: 4px 6px;
         padding: 6px 18px;
-        border: 1px solid rgba(30, 107, 255, 0.18);
+        border: 1px solid rgba(43,92,197, 0.18);
         border-radius: 20px;
-        color: #1e6bff;
+        color: #2b5cc5;
         font-size: 14px;
         background: #fff;
     }
     .error-404-links a:hover {
-        border-color: #1e6bff;
-        color: #0a3fa8;
+        border-color: #2b5cc5;
+        color: #1e3f8a;
         background: #eef5ff;
         text-decoration: none;
     }

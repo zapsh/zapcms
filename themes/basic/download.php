@@ -21,8 +21,8 @@ $coverThumb = \zapcms\helpers\ThumbHelper::thumb($node['image'] ?? '', $detailW,
 ?>
     <?php echo $this->partial('partials/_breadcrumb'); ?>
     <div class="container">
-        <div class="row">
-            <?php echo $this->partial('partials/_sidebar'); ?>
+        <div class="row download-layout">
+            <?php echo $this->partial('partials/_download_sidebar', ['dlSidebar' => basic_download_sidebar_data()]); ?>
             <div class="col-sm-9">
                 <div class="content-wrap">
                     <div class="download-detail">

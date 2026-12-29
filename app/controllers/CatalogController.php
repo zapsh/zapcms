@@ -84,6 +84,10 @@ class CatalogController extends Controller
             // 不能被「列表显示样式」强制切到 catalog.php，否则会因没有 $nodes 显示“暂无内容”。
             // 主题仍可用 catalog-{slug} / catalog-{id} 自定义模板覆盖。
             $candidates[] = 'page';
+        } elseif ($mime === 'faq' || $mime === 'download') {
+            // FAQ（手风琴问答）与下载（卡片+组合侧栏）模型使用专属模板，不被通用列表样式覆盖
+            $candidates[] = $mime . '_list';
+            $candidates[] = $mime;
         } else {
             // 列表显示样式：非「卡片」的样式统一走样式化通用模板 catalog.php（覆盖按内容模型的模板）；
             // 卡片样式沿用主题/内容模型默认模板，保持原有产品列表等布局不被覆盖
@@ -152,22 +156,65 @@ class CatalogController extends Controller
                 $view->listStyle = $listStyle !== '' ? $listStyle : 'card';
                 $view->listMixedMode = $listMixedMode;
                 $view->listMixedFeature = $listMixedFeature;
-                $query = DB::table('node_relation','nr')->leftJoin(['node','n'],'nr.node_id=n.id')
-                    ->select('n.id','n.title','n.slug','n.image','n.pub_time','n.node_type','n.excerpt','n.description')
-                    ->where('nr.catalog_id',pageState()->nodeId)
-                    ->where('n.node_type', pageState()->nodeMimeType);
-                // 图文列表模式需要正文 content 用于自动补足简介（当页面描述过短时）
                 $needsContent = in_array($listStyle, ['list_image', 'mixed'], true);
-                if (pageState()->nodeMimeType === 'faq' || $needsContent) {
-                    $query->addSelect('n.content');
+                $isFaqMime = (pageState()->nodeMimeType === 'faq');
+                // FAQ / 下载 / 产品父分类汇总其子分类下的条目（子分类页只查自身），其它模型保持仅查本分类
+                $catIds = [(int) pageState()->nodeId];
+                if ($isFaqMime || pageState()->nodeMimeType === 'download' || pageState()->nodeMimeType === 'product') {
+                    $curPath = trim((string) (pageState()->node['path'] ?? ''));
+                    if ($curPath !== '') {
+                        $subCats = DB::table('node')->select('id')
+                            ->where('node_type', 'category')->where('status', 'publish')
+                            ->where('path', 'LIKE', $curPath . '%')
+                            ->get(FETCH_ASSOC) ?: [];
+                        foreach ($subCats as $sc) {
+                            $catIds[] = (int) $sc['id'];
+                        }
+                        $catIds = array_values(array_unique(array_filter($catIds)));
+                    }
                 }
-                // 置顶优先
-                $query->addSelect('n.is_top');
-                $query->orderByRaw('n.is_top DESC');
-                $query->orderBy('n.pub_time','DESC');
-                $view->page = $page->setTotal($query->count('n.id'));
-                $query->limit($page->getLimit())->offset($page->getOffset());
-                $nodes = $query->get(FETCH_ASSOC);
+
+                $preNodeIds = null;
+                if (count($catIds) > 1) {
+                    // 多分类汇总时先取去重 node_id 集合，再单表分页查询（避免 JOIN 重复行影响分页计数）
+                    $preNodeIds = [];
+                    $relRows = DB::table('node_relation')->select('node_id')
+                        ->whereIn('catalog_id', $catIds)->get(FETCH_ASSOC) ?: [];
+                    foreach ($relRows as $rr) {
+                        $preNodeIds[(int) $rr['node_id']] = true;
+                    }
+                    $preNodeIds = array_keys($preNodeIds);
+                }
+
+                if ($preNodeIds !== null && empty($preNodeIds)) {
+                    $page->setTotal(0);
+                    $nodes = [];
+                } else {
+                    if ($preNodeIds !== null) {
+                        $query = DB::table('node', 'n')
+                            ->select('n.id','n.title','n.slug','n.image','n.pub_time','n.node_type','n.excerpt','n.description','n.hits')
+                            ->whereIn('n.id', $preNodeIds)
+                            ->where('n.node_type', pageState()->nodeMimeType)
+                            ->where('n.status', 'publish');
+                    } else {
+                        $query = DB::table('node_relation','nr')->join(['node','n'],'nr.node_id=n.id')
+                            ->select('n.id','n.title','n.slug','n.image','n.pub_time','n.node_type','n.excerpt','n.description','n.hits')
+                            ->where('nr.catalog_id', $catIds[0])
+                            ->where('n.node_type', pageState()->nodeMimeType)
+                            ->where('n.status', 'publish');
+                    }
+                    // 图文列表模式需要正文 content 用于自动补足简介（当页面描述过短时）
+                    if ($isFaqMime || $needsContent) {
+                        $query->addSelect('n.content');
+                    }
+                    // 置顶优先
+                    $query->addSelect('n.is_top');
+                    $query->orderByRaw('n.is_top DESC');
+                    $query->orderBy('n.pub_time','DESC');
+                    $view->page = $page->setTotal($query->count('n.id'));
+                    $query->limit($page->getLimit())->offset($page->getOffset());
+                    $nodes = $query->get(FETCH_ASSOC) ?: [];
+                }
                 // 列表节点套用当前语言译文（只需标题/别名/摘要，不取正文避免列表查询过重）；
                 // 多语言设置为「无译文不显示」时自动剔除未翻译条目
                 $nodes = \zapcms\services\Translator::applyList($nodes, null, \zapcms\services\Translator::TYPE_NODE, ['title', 'slug', 'excerpt']);
@@ -185,15 +232,21 @@ class CatalogController extends Controller
                     }
                     unset($n);
                 }
-                $node_list_columns = \zapcms\services\NodeType::getConfig(pageState()->nodeMimeType,'list_columns',[]);
-                // 批量加载 node_meta（如产品价格 price）附加到列表节点，避免 N+1 查询
-                $nodes = NodeMeta::attachList($nodes, $node_list_columns);
-                // 列表卡片展示标签（图文列表右下角的 chips），批量读取避免逐行查询
-                $tagTitlesByNode = \zapcms\services\Tag::getNodeTagTitlesBatch(array_column($nodes, 'id'));
-                foreach ($nodes as &$n) {
-                    $n['tags'] = $tagTitlesByNode[(int) ($n['id'] ?? 0)] ?? [];
+                // FAQ 手风琴模板直接展开渲染正文，不使用标签与自定义字段，省去两次批量查询
+                $isFaqTemplate = in_array($template, ['faq', 'faq_list'], true);
+                if (!$isFaqTemplate) {
+                    $node_list_columns = \zapcms\services\NodeType::getConfig(pageState()->nodeMimeType,'list_columns',[]);
+                    // 批量加载 node_meta（如产品价格 price / 下载大小与格式）附加到列表节点，避免 N+1 查询
+                    $nodes = NodeMeta::attachList($nodes, $node_list_columns);
+                    // 下载卡片不展示标签，跳过标签批量查询
+                    if (!in_array($template, ['download', 'download_list'], true)) {
+                        $tagTitlesByNode = \zapcms\services\Tag::getNodeTagTitlesBatch(array_column($nodes, 'id'));
+                        foreach ($nodes as &$n) {
+                            $n['tags'] = $tagTitlesByNode[(int) ($n['id'] ?? 0)] ?? [];
+                        }
+                        unset($n);
+                    }
                 }
-                unset($n);
                 $view->nodes = $nodes;
                 $view->page = $page;
             }

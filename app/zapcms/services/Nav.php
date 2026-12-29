@@ -161,15 +161,19 @@ class Nav
             $nodeType = (string) ($node['node_type'] ?? '');
 
             if (in_array($nodeType, ['category', 'tag'], true)) {
-                // 栏目页：按 path 字段取祖先链（Catalog 内部已含自身）
+                // 栏目页：按 path 字段取祖先链（Catalog 内部已含自身）；先预热当前行避免重复查自身
+                if (is_array($node) && !empty($node['id'])) {
+                    Catalog::instance()->primeRowCache($node);
+                }
                 $rows = Catalog::instance()->getCatalogPathById($nodeId);
             } else {
-                // 内容页：按 NodeRelation 取所属栏目链
+                // 内容页：按 NodeRelation 取所属栏目链（排除指向自身的自关联数据，避免面包屑出现「联系我们 > 联系我们」重复项）
                 $rows = NodeRelation::where('node_id', $nodeId)
                     ->leftJoin(['node', 'n'], 'node_relation.catalog_id=n.id')
                     ->orderByRaw('{node_relation}.level ASC')
                     ->select('n.title,n.id,n.slug')
                     ->get(FETCH_ASSOC);
+                $rows = array_values(array_filter((array) $rows, static fn($r) => (int) ($r['id'] ?? 0) !== $nodeId));
             }
             return Translator::applyBatch((array) $rows, null, Translator::TYPE_NODE, ['title', 'slug']);
         });
@@ -183,7 +187,8 @@ class Nav
 
     /**
      * 侧边栏栏目导航数据，结构 [['title'=>..., 'children'=>[...]], ...]。
-     * 规则：栏目页/内容页优先「当前栏目的子栏目导航」，取不到回退后台 left 菜单；
+     * 规则：栏目页/内容页优先「当前栏目的子栏目导航」，叶子栏目回退同级栏目导航，仍无则回退后台 left 菜单
+     *      （如「联系我们」这类顶级单页依赖 left 菜单导航，避免左侧空白；FAQ/下载页已用专属侧栏不走此兜底）；
      *      搜索页用搜索专用菜单。
      */
     public static function categoryNav(): array
@@ -197,7 +202,7 @@ class Nav
             }
 
             $menu = $state->getCatalogSidebarMenu();
-            return $menu ?: $state->getSidebarMenu('left');
+            return !empty($menu) ? $menu : $state->getSidebarMenu('left');
         });
     }
 

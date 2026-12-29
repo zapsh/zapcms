@@ -509,7 +509,8 @@ class MenuItem
     public function cachedMergedTree(array $keys): array
     {
         $version = $this->menuVersion($keys);
-        $cacheKey = 'menu_' . md5(implode('|', $keys)) . '_v' . $version;
+        // 菜单 URL 为含域名端口的绝对地址，缓存键须包含当前站点基址，避免跨域名/端口/语言串用旧链接
+        $cacheKey = 'menu_' . md5(implode('|', $keys) . '|' . get_locale_base_url()) . '_v' . $version;
         $cacheFile = var_path('cache/' . $cacheKey . '.php');
         if (is_file($cacheFile)) {
             $data = @include $cacheFile;

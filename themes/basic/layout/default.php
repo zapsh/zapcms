@@ -51,14 +51,18 @@ if (trim((string)$state['pageDescription']) === '') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <?php echo $state->printMeta(); ?>
-    <link href="<?php echo theme_url('css/bootstrap.min.css'); ?>" rel="stylesheet">
-    <link href="<?php echo theme_url('css/font-awesome.min.css'); ?>" rel="stylesheet">
-    <link href="<?php echo theme_url('css/style.css'); ?>" rel="stylesheet">
+    <?php $cssUrl = static function (string $rel): string {
+        $p = theme_path($rel);
+        return theme_url($rel) . '?v=' . (is_file($p) ? (string) filemtime($p) : '1');
+    }; ?>
+    <link href="<?php echo $cssUrl('css/bootstrap.min.css'); ?>" rel="stylesheet">
+    <link href="<?php echo $cssUrl('css/font-awesome.min.css'); ?>" rel="stylesheet">
+    <link href="<?php echo $cssUrl('css/style.css'); ?>" rel="stylesheet">
     <?php if ($state->isHome): ?>
     <link href="<?php echo base_url('/assets/plugins/blazeslider/blaze-slider.css'); ?>" rel="stylesheet">
     <script src="<?php echo base_url('/assets/plugins/blazeslider/blaze-slider.min.js'); ?>"></script>
     <?php endif; ?>
-    <link href="<?php echo theme_url('css/page-styles.css'); ?>" rel="stylesheet">
+    <link href="<?php echo $cssUrl('css/page-styles.css'); ?>" rel="stylesheet">
 
     <?php echo option('website.head_script'); ?>
     <?php print_styles(); ?>

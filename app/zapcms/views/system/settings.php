@@ -50,9 +50,54 @@ $canEdit = !empty($can_edit);
 #zapForm .provider-body { display: none; padding: .85rem 1rem; margin-bottom: 0; }
 #zapForm .provider-block.is-open .provider-body { display: flex; }
 #zapForm .provider-block .badge { border-radius: 999px; font-weight: 500; }
+
+#zapForm .row.g-2 { row-gap: .85rem; }
+#zapForm .form-control, #zapForm .form-select { padding-top: .4rem; padding-bottom: .4rem; font-size: .85rem; }
+#zapForm .form-control.is-invalid, #zapForm .form-select.is-invalid { border-color: #dc3545; }
+#zapForm .field-error { color: #dc3545; font-size: .76rem; margin-top: .25rem; display: block; }
+
+.form-section { border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: 1.05rem 1.15rem; margin-bottom: 1rem; background: var(--bs-body-bg); box-shadow: 0 1px 3px rgba(15,23,42,.02); }
+.form-section:last-child { margin-bottom: 0; }
+.form-section-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: .9rem; padding-bottom: .65rem; border-bottom: 1px dashed var(--bs-border-color); }
+.form-section-head .sec-icon { width: 30px; height: 30px; border-radius: .55rem; background: rgba(13,110,253,.1); color: #0d6efd; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; flex-shrink: 0; }
+.form-section-head h6 { margin: 0; font-size: .92rem; font-weight: 600; color: var(--bs-emphasis-color); }
+.form-section-head .sec-desc { font-size: .78rem; color: var(--bs-secondary-color); }
+
+details.form-section { padding: 0; }
+details.form-section > summary { list-style: none; cursor: pointer; padding: .95rem 1.15rem; display: flex; align-items: center; gap: .55rem; user-select: none; }
+details.form-section > summary::-webkit-details-marker { display: none; }
+details.form-section > summary .sec-icon { width: 30px; height: 30px; border-radius: .55rem; background: rgba(13,110,253,.1); color: #0d6efd; display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; flex-shrink: 0; }
+details.form-section > summary .sec-body-wrap { flex: 1 1 auto; min-width: 0; }
+details.form-section > summary .chevron { flex-shrink: 0; }
+details.form-section > summary .chevron { color: var(--bs-secondary-color); font-size: .8rem; transition: transform .2s ease; }
+details.form-section[open] > summary { border-bottom: 1px dashed var(--bs-border-color); margin-bottom: .9rem; }
+details.form-section[open] > summary .chevron { transform: rotate(180deg); color: #0d6efd; }
+details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
+
+.settings-tabs .tab-dirty-dot { display: none; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; margin-left: .35rem; vertical-align: 2px; }
+.settings-tabs .nav-link.is-dirty .tab-dirty-dot { display: inline-block; }
+
+.failover-chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: .1rem 0 .2rem; }
+.failover-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .34rem .75rem; border-radius: 999px; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); font-size: .8rem; cursor: pointer; transition: all .15s ease; user-select: none; }
+.failover-chip:hover:not(:disabled) { border-color: rgba(13,110,253,.45); color: #0d6efd; }
+.failover-chip.is-active { background: rgba(13,110,253,.1); border-color: rgba(13,110,253,.45); color: #0d6efd; font-weight: 500; }
+.failover-chip .order-badge { min-width: 1.15rem; height: 1.15rem; padding: 0 .3rem; border-radius: 999px; background: #0d6efd; color: #fff; font-size: .68rem; display: inline-flex; align-items: center; justify-content: center; }
+.failover-chip.is-default-provider { opacity: .55; cursor: not-allowed; }
+
+.secret-input-group .btn-secret-eye { border-color: var(--bs-border-color); color: var(--bs-secondary-color); background: var(--bs-body-bg); border-top-left-radius: 0 !important; }
+.secret-input-group .btn-secret-eye:hover { color: #0d6efd; }
+.secret-input-group .form-control { border-top-right-radius: 0 !important; }
+
+#website\.head_script, #website\.foot_script { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
+
+@media (max-width: 991.98px) {
+    .settings-tabs { flex-wrap: nowrap !important; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: none; }
+    .settings-tabs::-webkit-scrollbar { display: none; }
+    .settings-tabs .nav-link { white-space: nowrap; }
+}
 </style>
 
-<form id="zapForm" onsubmit="return false;">
+<form id="zapForm"<?php echo $canEdit ? '' : ' class="is-readonly"'; ?> novalidate>
     <div class="row g-3">
         <div class="col-12">
             <div class="card settings-card">
@@ -111,69 +156,138 @@ $canEdit = !empty($can_edit);
                 </div>
 
                 <div class="tab-content card-body p-3">
+                    <?php if (!$crypto_available): ?>
+                    <div class="alert alert-warning d-flex align-items-center mb-3 py-2 px-3 small" role="alert">
+                        <i class="fa-solid fa-key me-2"></i>
+                        <div>当前未配置加密密钥 <code>app_key</code>，密码与 API 密钥输入框已禁用。请先在 <code>config/config.php</code> 配置 <code>app_key</code>（或环境变量 <code>ZAP_APP_KEY</code>）后再保存密钥。</div>
+                    </div>
+                    <?php endif; ?>
                     <div class="tab-pane fade show active" id="general-tab-pane" role="tabpanel"
                          aria-labelledby="general-tab" tabindex="0">
-                        <div class="row g-2">
-                            <div class="col-md-6">
-                                <label for="website.title" class="form-label small">站点名称 <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control form-control-sm" id="website.title" name="options[website.title]"
-                                       placeholder="网站名称" required value="<?php echo e($options['website.title']); ?>" />
+                        <!-- 基础信息 -->
+                        <div class="form-section">
+                            <div class="form-section-head">
+                                <span class="sec-icon"><i class="fa-solid fa-circle-info"></i></span>
+                                <h6>基础信息</h6>
+                                <span class="sec-desc">站点名称、副标题与对外访问地址</span>
                             </div>
-                            <div class="col-md-6">
-                                <label for="website.slogan" class="form-label small">网站副标题</label>
-                                <input type="text" class="form-control form-control-sm" id="website.slogan" name="options[website.slogan]"
-                                       placeholder="网站副标题" value="<?php echo e($options['website.slogan']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="website.url" class="form-label small">网站网址</label>
-                                <input type="url" class="form-control form-control-sm" id="website.url" name="options[website.url]"
-                                       placeholder="https://example.com" value="<?php echo htmlspecialchars($options['website.url'] ?? '', ENT_QUOTES);?>" />
-                                <div class="form-text">必须是完整的 <code>http://</code> 或 <code>https://</code> 地址，如 <code>https://example.com</code>；用于站点 URL、固定链接、附件绝对地址等，留空则自动使用当前访问地址。</div>
-                            </div>
-                            <div class="col-12">
-                                <label for="website.keywords" class="form-label small">网站关键词</label>
-                                <input type="text" class="form-control form-control-sm" id="website.keywords"
-                                       placeholder="网站关键词" name="options[website.keywords]"
-                                       value="<?php echo e($options['website.keywords']); ?>" />
-                            </div>
-                            <div class="col-12">
-                                <label for="website.description" class="form-label small">网站简介</label>
-                                <input type="text" class="form-control form-control-sm" id="website.description"
-                                       placeholder="网站简介 (200字)" name="options[website.description]"
-                                       value="<?php echo e($options['website.description']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="website.icp" class="form-label small">ICP备案信息</label>
-                                <input type="text" class="form-control form-control-sm" id="website.icp"
-                                       placeholder="ICP备案号" name="options[website.icp]"
-                                       value="<?php echo e($options['website.icp']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="website.copyright" class="form-label small">版权信息</label>
-                                <input type="text" class="form-control form-control-sm" id="website.copyright"
-                                       placeholder="网站版权信息" name="options[website.copyright]"
-                                       value="<?php echo e($options['website.copyright']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="website.address" class="form-label small">公司地址</label>
-                                <input type="text" class="form-control form-control-sm" id="website.address"
-                                       placeholder="公司地址" name="options[website.address]"
-                                       value="<?php echo e($options['website.address']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                                <label for="website.tel" class="form-label small">联系电话</label>
-                                <input type="text" class="form-control form-control-sm" id="website.tel"
-                                       placeholder="联系电话" name="options[website.tel]"
-                                       value="<?php echo e($options['website.tel']); ?>" />
-                            </div>
-                            <div class="col-md-6">
-                            <label for="website.market_api" class="form-label small">插件市场数据源</label>
-                            <input type="text" class="form-control form-control-sm" id="website.market_api"
-                                   placeholder="https://api.zap.cn/zapcms/v1" name="options[website.market_api]"
-                                   value="<?php echo e($options['website.market_api'] ?? ''); ?>" />
-                            <div class="form-text">市场数据 API 基址（如 api.zap.cn），应指向 packagemgr 的 V1 接口。留空则回退默认镜像（mirrors.zap.cn）的旧接口。插件压缩包下载走 COS（mirrors.zap.cn，默认已放行）；自托管市场无 COS 时，其下载域名需在 config 的 security.allowed_market_hosts 中放行</div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="website.title" class="form-label small">站点名称 <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="website.title" name="options[website.title]"
+                                           placeholder="网站名称" maxlength="100" required value="<?php echo e($options['website.title'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="website.slogan" class="form-label small">网站副标题</label>
+                                    <input type="text" class="form-control" id="website.slogan" name="options[website.slogan]"
+                                           placeholder="网站副标题（一句话介绍站点定位）" maxlength="100" value="<?php echo e($options['website.slogan'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-12">
+                                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-1">
+                                        <label for="website.url" class="form-label small mb-0">网站网址</label>
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="btnFillCurrentUrl">
+                                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>使用当前访问域名
+                                        </button>
+                                    </div>
+                                    <input type="text" inputmode="url" class="form-control" id="website.url" name="options[website.url]"
+                                           placeholder="https://example.com" value="<?php echo htmlspecialchars($options['website.url'] ?? '', ENT_QUOTES);?>" />
+                                    <div class="form-text">需为完整的 <code>http://</code> 或 <code>https://</code> 地址（末尾 <code>/</code> 保存时自动去除），用于固定链接、附件绝对地址等；留空则自动使用当前访问地址。</div>
+                                </div>
                             </div>
                         </div>
+
+                        <!-- SEO 信息 -->
+                        <div class="form-section">
+                            <div class="form-section-head">
+                                <span class="sec-icon"><i class="fa-solid fa-magnifying-glass-chart"></i></span>
+                                <h6>SEO 信息</h6>
+                                <span class="sec-desc">搜索引擎收录展示的关键词与摘要</span>
+                            </div>
+                            <div class="row g-3 align-items-start">
+                                <div class="col-md-5">
+                                    <label for="website.keywords" class="form-label small">网站关键词</label>
+                                    <input type="text" class="form-control" id="website.keywords"
+                                           placeholder="如 ZapCMS,内容管理系统" maxlength="200" name="options[website.keywords]"
+                                           value="<?php echo e($options['website.keywords'] ?? ''); ?>" />
+                                    <div class="form-text">多个关键词用英文逗号分隔，保存时自动统一中文逗号并去重（最多 200 字）。</div>
+                                </div>
+                                <div class="col-md-7">
+                                    <div class="d-flex align-items-center justify-content-between mb-1">
+                                        <label for="website.description" class="form-label small mb-0">网站简介</label>
+                                        <span class="small text-muted desc-counter" data-target="website.description">0/200</span>
+                                    </div>
+                                    <textarea rows="3" class="form-control" id="website.description" maxlength="200"
+                                              placeholder="用一两句话概括网站主要内容与特色，有利于搜索摘要展示（200 字以内）" name="options[website.description]"><?php echo e($options['website.description'] ?? ''); ?></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 页脚与联系信息 -->
+                        <div class="form-section">
+                            <div class="form-section-head">
+                                <span class="sec-icon"><i class="fa-solid fa-address-card"></i></span>
+                                <h6>页脚与联系信息</h6>
+                                <span class="sec-desc">展示在主题页脚或联系我们位置的公开信息</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="website.icp" class="form-label small">ICP备案信息</label>
+                                    <input type="text" class="form-control" id="website.icp"
+                                           placeholder="如 浙ICP备00000000号" maxlength="100" name="options[website.icp]"
+                                           value="<?php echo e($options['website.icp'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="website.copyright" class="form-label small">版权信息</label>
+                                    <input type="text" class="form-control" id="website.copyright"
+                                           placeholder="如 ZapCMS 版权所有" maxlength="200" name="options[website.copyright]"
+                                           value="<?php echo e($options['website.copyright'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="website.address" class="form-label small">公司地址</label>
+                                    <input type="text" class="form-control" id="website.address"
+                                           placeholder="公司详细地址" maxlength="200" name="options[website.address]"
+                                           value="<?php echo e($options['website.address'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="website.tel" class="form-label small">联系电话</label>
+                                    <input type="text" class="form-control" id="website.tel"
+                                           placeholder="座机或手机号码" maxlength="50" name="options[website.tel]"
+                                           value="<?php echo e($options['website.tel'] ?? ''); ?>" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="website.email" class="form-label small">联系邮箱</label>
+                                    <input type="email" class="form-control" id="website.email"
+                                           placeholder="contact@example.com" maxlength="120" name="options[website.email]"
+                                           value="<?php echo e($options['website.email'] ?? ''); ?>" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 高级设置 -->
+                        <details class="form-section"<?php echo !empty($options['website.market_api']) ? ' open' : ''; ?>>
+                            <summary>
+                                <span class="sec-icon"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                                <span class="sec-body-wrap">
+                                    <strong class="small d-block">高级设置</strong>
+                                    <span class="text-muted small" style="font-size:.76rem;">插件市场数据源（默认无需修改，仅自建/私有化市场时调整）</span>
+                                </span>
+                                <i class="fa-solid fa-chevron-down chevron"></i>
+                            </summary>
+                            <div class="details-body">
+                                <div class="row g-3">
+                                    <div class="col-12">
+                                        <label for="website.market_api" class="form-label small">插件市场数据源</label>
+                                        <input type="text" inputmode="url" class="form-control" id="website.market_api"
+                                               placeholder="https://api.zap.cn/zapcms/v1" maxlength="255" name="options[website.market_api]"
+                                               value="<?php echo e($options['website.market_api'] ?? ''); ?>" />
+                                        <div class="form-text">
+                                            市场数据 API 基址，应指向 packagemgr 的 V1 接口；留空则回退默认镜像（<code>mirrors.zap.cn</code>）的旧接口。<br>
+                                            插件压缩包下载走 COS（<code>mirrors.zap.cn</code>，默认已放行）；自托管市场无 COS 时，其下载域名需在配置的 <code>security.allowed_market_hosts</code> 中放行。
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
                     </div>
 
                     <div class="tab-pane fade" id="third-party-tab-pane" role="tabpanel" aria-labelledby="third-party-tab"
@@ -197,7 +311,7 @@ $canEdit = !empty($can_edit);
                     <div class="tab-pane fade" id="smtp-tab-pane" role="tabpanel" aria-labelledby="smtp-tab"
                          tabindex="0">
                         <div class="soft-note py-2 px-3 small mb-3">
-                            邮件发送现在支持多服务商并自动故障转移：选择「默认服务商」，可额外填写「备用服务商」（逗号分隔，主用失败自动切换）。各家 API 密钥将以加密形式存储，绝不回显明文。
+                            邮件发送支持多服务商自动故障转移：选择「默认服务商」后，点击下方「备用服务商」标签即可按点击顺序排列优先级（主用失败自动依次切换）。各家 API 密钥加密存储，绝不回显明文。
                             <div class="mt-2 d-flex flex-wrap align-items-center gap-2">
                                 <span class="badge text-bg-primary">默认</span><span class="text-muted">当前主用服务商</span>
                                 <span class="badge text-bg-warning">备用</span><span class="text-muted">主用失败时的候选</span>
@@ -215,7 +329,7 @@ $canEdit = !empty($can_edit);
                         ];
                         ?>
                         <div class="row g-2">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label for="mail.default" class="form-label small">默认服务商</label>
                                 <select class="form-select form-select-sm" id="mail.default" name="options[mail.default]">
                                     <option value="smtp" <?php if(($options['mail.default'] ?? 'smtp') === 'smtp') echo 'selected';?>>SMTP（默认）</option>
@@ -226,11 +340,11 @@ $canEdit = !empty($can_edit);
                                     <option value="aliyun" <?php if(($options['mail.default'] ?? '') === 'aliyun') echo 'selected';?>>阿里云邮件推送</option>
                                 </select>
                             </div>
-                            <div class="col-md-6">
-                                <label for="mail.failover" class="form-label small">备用服务商（逗号分隔）</label>
-                                <input type="text" class="form-control form-control-sm" id="mail.failover" name="options[mail.failover]"
-                                       placeholder="如 smtp,sendgrid" value="<?php echo e($options['mail.failover'] ?? ''); ?>" />
-                                <div class="form-text">主用失败时的候选，按顺序尝试（可选值：smtp, sendgrid, mailgun, resend, tencent, aliyun）。</div>
+                            <div class="col-md-8">
+                                <label class="form-label small d-block mb-1">备用服务商（按点击顺序排列优先级）</label>
+                                <input type="hidden" id="mail.failover" name="options[mail.failover]" value="<?php echo e($options['mail.failover'] ?? ''); ?>" />
+                                <div class="failover-chips" data-channel="mail"></div>
+                                <div class="form-text mt-1">点击选择主用失败时依次尝试的服务商，再次点击取消；默认服务商自动排除。</div>
                             </div>
                         </div>
                         <div class="provider-block" data-provider="smtp">
@@ -754,7 +868,7 @@ $canEdit = !empty($can_edit);
                                                name="server[admin_prefix]" placeholder="z-admin"
                                                value="<?php echo htmlspecialchars($server['admin_prefix'], ENT_QUOTES);?>" />
                                     </div>
-                                    <div class="form-text mb-0">后台访问地址前缀，例如 <code>/z-admin</code>。修改后请使用新地址访问后台。</div>
+                                    <div class="form-text mb-0">1-32 位字母/数字/短横线/下划线。修改保存后旧地址立即失效，系统将提供新后台入口跳转。</div>
                                 </div>
                             </div>
                             <div class="col-md-6">
@@ -818,6 +932,8 @@ $canEdit = !empty($can_edit);
                                 <div class="form-text mb-0">0 表示使用默认值（10000 秒）。</div>
                             </div>
                         </div>
+                        <div class="soft-note py-2 px-3 small mt-2 mb-1" id="cacheDriverNote" style="display:none;"></div>
+                        <div id="cacheRedisPanel" style="display:none;">
                         <hr class="my-2">
                         <h6 class="text-muted small mb-2"><i class="fa fa-server me-1"></i>Redis 连接信息</h6>
                         <div class="row g-2">
@@ -853,12 +969,14 @@ $canEdit = !empty($can_edit);
                                 <div class="form-text text-warning mt-1">未配置 <code>app_key</code>，密码无法加密保存，请先设置 <code>config/app_key</code>。</div>
                                 <?php endif; ?>
                             </div>
-                            <div class="col-12">
-                                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" id="btnClearCache">
-                                    <i class="fa-solid fa-trash-can me-1"></i>清空缓存
-                                </button>
-                                <span class="form-text ms-2">清除当前缓存驱动中的所有缓存数据（options、路由等）。</span>
-                            </div>
+                        </div>
+                        </div>
+                        <hr class="my-3">
+                        <div>
+                            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" id="btnClearCache">
+                                <i class="fa-solid fa-trash-can me-1"></i>清空全部缓存
+                            </button>
+                            <span class="form-text ms-2">清除当前缓存驱动中的全部缓存数据（配置分组缓存、路由等）。</span>
                         </div>
                     </div>
 
@@ -878,17 +996,18 @@ $canEdit = !empty($can_edit);
                         ];
                         ?>
                         <div class="row g-2">
-                            <div class="col-md-6">
+                            <div class="col-md-4">
                                 <label for="sms.default" class="form-label small">默认服务商</label>
                                 <select class="form-select form-select-sm" id="sms.default" name="options[sms.default]">
                                     <option value="tencent" <?php if(($options['sms.default'] ?? 'tencent') === 'tencent') echo 'selected';?>>腾讯云短信</option>
                                     <option value="aliyun" <?php if(($options['sms.default'] ?? '') === 'aliyun') echo 'selected';?>>阿里云短信</option>
                                 </select>
                             </div>
-                            <div class="col-md-6">
-                                <label for="sms.failover" class="form-label small">备用服务商（逗号分隔）</label>
-                                <input type="text" class="form-control form-control-sm" id="sms.failover" name="options[sms.failover]" placeholder="如 aliyun" value="<?php echo e($options['sms.failover'] ?? ''); ?>" />
-                                <div class="form-text">主用失败时的候选，按顺序尝试（可选值：tencent, aliyun）。</div>
+                            <div class="col-md-8">
+                                <label class="form-label small d-block mb-1">备用服务商（按点击顺序排列优先级）</label>
+                                <input type="hidden" id="sms.failover" name="options[sms.failover]" value="<?php echo e($options['sms.failover'] ?? ''); ?>" />
+                                <div class="failover-chips" data-channel="sms"></div>
+                                <div class="form-text mt-1">点击选择主用失败时依次尝试的服务商，再次点击取消；默认服务商自动排除。</div>
                             </div>
                         </div>
                         <div class="provider-block" data-provider="tencent">
@@ -983,13 +1102,21 @@ $canEdit = !empty($can_edit);
 
                 </div>
 
-                <div class="card-footer settings-footer d-flex justify-content-end align-items-center">
+                <div class="card-footer settings-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="small" style="color:var(--bs-secondary-color);" id="saveStatusText">
+                        <?php if ($canEdit): ?>
+                        <span>仅保存当前标签页的配置</span>
+                        <?php else: ?>
+                        <span><i class="fa-solid fa-lock me-1"></i>当前账号为只读权限，表单已锁定</span>
+                        <?php endif; ?>
+                    </div>
                     <?php if ($canEdit): ?>
-                        <button type="button" id="btnSaveSettings" class="btn btn-primary btn-sm rounded-pill px-4">
-                            <i class="fa-solid fa-floppy-disk me-1"></i>保存设置
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-muted me-1 d-none d-md-inline" style="font-size:.75rem;">快捷键 Ctrl + S</span>
+                        <button type="button" id="btnSaveSettings" class="btn btn-primary rounded-pill px-4">
+                            <i class="fa-solid fa-floppy-disk me-1"></i><span id="btnSaveLabel">保存当前设置</span>
                         </button>
-                    <?php else: ?>
-                        <span class="small" style="color:var(--bs-secondary-color);"><i class="fa-solid fa-lock me-1"></i>当前账号为只读权限，无法保存修改</span>
+                    </div>
                     <?php endif; ?>
                 </div>
             </div>
@@ -1014,8 +1141,43 @@ $canEdit = !empty($can_edit);
         return;
     }
 
+    var canEdit = <?php echo $canEdit ? 'true' : 'false'; ?>;
+    var cryptoAvailable = <?php echo $crypto_available ? 'true' : 'false'; ?>;
+    var initialServer = {
+        admin_prefix: <?php echo json_encode((string)$server['admin_prefix'], JSON_UNESCAPED_UNICODE); ?>,
+        maintenance: <?php echo !empty($server['maintenance']) ? 'true' : 'false'; ?>
+    };
+    var tabDefs = [
+        {key: 'general', label: '站点设置'},
+        {key: 'third-party', label: '统计与嵌入代码'},
+        {key: 'smtp', label: '邮件设置'},
+        {key: 'sms', label: '短信设置'},
+        {key: 'upload', label: '文件上传'},
+        {key: 'server', label: '系统'},
+        {key: 'cache', label: '缓存'}
+    ];
+    var currentKey = 'general';
+    var savedSnapshots = {};
+    var lastSavedAt = '';
+
     function notify(msg, bgColor) {
         ZapToast.alert(msg || '操作失败', {bgColor: bgColor, position: Toast_Pos_Center});
+    }
+
+    function confirmDialog(title, text, okText, danger) {
+        if (window.Swal) {
+            return Swal.fire({
+                icon: danger ? 'warning' : 'question',
+                title: title,
+                text: text,
+                showCancelButton: true,
+                reverseButtons: true,
+                confirmButtonText: okText || '确定',
+                cancelButtonText: '取消',
+                confirmButtonColor: danger ? '#dc3545' : '#0d6efd'
+            }).then(function (r) { return !!r.isConfirmed; });
+        }
+        return Promise.resolve(window.confirm(title + '\n\n' + text));
     }
 
     function requestErrorText(xhr, fallback) {
@@ -1025,7 +1187,155 @@ $canEdit = !empty($can_edit);
         return fallback + (xhr && xhr.status ? '（HTTP ' + xhr.status + '）' : '，请检查网络连接');
     }
 
-    $form.validate({ignore: ''});
+    $form.validate({
+        ignore: ':hidden',
+        errorElement: 'div',
+        errorClass: 'field-error',
+        highlight: function (el) { $(el).addClass('is-invalid'); },
+        unhighlight: function (el) { $(el).removeClass('is-invalid'); },
+        errorPlacement: function (error, el) {
+            var $group = el.closest('.input-group');
+            if ($group.length) { error.insertAfter($group); } else { error.insertAfter(el); }
+        }
+    });
+
+    // 与后端 FILTER_VALIDATE_URL 对齐的 http(s) 地址校验（允许 127.0.0.1 / 局域网 IP，内置 url 规则会误拒）
+    if ($.validator && $.validator.addMethod) {
+        $.validator.addMethod('zaphttpurl', function (value) {
+            if (!value || !$.trim(value)) { return true; }
+            try {
+                var u = new URL(String(value).trim());
+                return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname !== '';
+            } catch (e) { return false; }
+        }, '请输入完整的 http:// 或 https:// 地址');
+        $('input[name="options[website.url]"], input[name="options[website.market_api]"]').each(function () {
+            $(this).rules('add', {zaphttpurl: true});
+        });
+    }
+
+    function tabPaneId(key) { return '#' + key + '-tab-pane'; }
+
+    // 密码/密钥显隐切换、清除勾选与输入互斥、无 app_key 时禁用
+    function initSecretFields() {
+        $('input[name^="secrets["]').each(function () {
+            var $input = $(this);
+            if (!$input.parent().hasClass('secret-input-group')) {
+                $input.wrap('<div class="input-group secret-input-group"></div>');
+            }
+            $input.after('<button type="button" class="btn btn-outline-secondary btn-sm btn-secret-eye" title="显示 / 隐藏" aria-label="显示或隐藏密钥"><i class="fa-regular fa-eye"></i></button>');
+        });
+
+        $(document).off('click.settingsSecretEye').on('click.settingsSecretEye', '.btn-secret-eye', function () {
+            var $btn = $(this);
+            var $input = $btn.siblings('input');
+            var show = $input.attr('type') === 'password';
+            $input.attr('type', show ? 'text' : 'password');
+            $btn.find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
+        });
+
+        function clearTargets(cb) {
+            var $cb = $(cb);
+            if (String($cb.val()) === 'cache') { return document.getElementById('cache.redis_password') ? $(document.getElementById('cache.redis_password')) : $(); }
+            var $block = $cb.closest('.provider-block, .js-provider-block');
+            return $block.length ? $block.find('input[name^="secrets["]') : $();
+        }
+
+        $(document).off('change.settingsSecretClear').on('change.settingsSecretClear', 'input[name="secrets_clear[]"]', function () {
+            var checked = this.checked;
+            clearTargets(this).each(function () {
+                var $inp = $(this);
+                if (checked) {
+                    $inp.data('clearStash', String($inp.val() || '')).val('').prop('disabled', true);
+                } else {
+                    $inp.prop('disabled', false).val($inp.data('clearStash') || '');
+                }
+            });
+        });
+
+        $(document).off('input.settingsSecretType').on('input.settingsSecretType', 'input[name^="secrets["]', function () {
+            var $scope = $(this).closest('.provider-block, .js-provider-block');
+            if (!$scope.length) { $scope = $(this).closest('.tab-pane'); }
+            $scope.find('input[name="secrets_clear[]"]:checked').prop('checked', false);
+        });
+
+        if (!cryptoAvailable) {
+            $('input[name^="secrets["], input[name="secrets_clear[]"]').prop('disabled', true);
+            $('.btn-secret-eye').prop('disabled', true);
+        }
+    }
+    initSecretFields();
+
+    // 备用服务商多选胶囊（按点击顺序表示优先级）
+    var failoverProviderMap = {
+        mail: [['smtp', 'SMTP'], ['sendgrid', 'SendGrid'], ['mailgun', 'Mailgun'], ['resend', 'Resend'], ['tencent', '腾讯云邮件'], ['aliyun', '阿里云邮件']],
+        sms: [['tencent', '腾讯云短信'], ['aliyun', '阿里云短信']]
+    };
+    function setupFailoverPicker(channel) {
+        var input = document.getElementById(channel + '.failover');
+        var defSel = document.getElementById(channel + '.default');
+        var $wrap = $('.failover-chips[data-channel="' + channel + '"]');
+        if (!input || !$wrap.length) { return; }
+        var pairs = failoverProviderMap[channel];
+        var validKeys = pairs.map(function (p) { return p[0]; });
+
+        function cleanList() {
+            var def = defSel ? defSel.value : '';
+            var list = String(input.value || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+            var out = [];
+            list.forEach(function (k) {
+                if (validKeys.indexOf(k) !== -1 && k !== def && out.indexOf(k) === -1) { out.push(k); }
+            });
+            return out;
+        }
+
+        function render() {
+            var def = defSel ? defSel.value : '';
+            var list = cleanList();
+            $wrap.empty();
+            pairs.forEach(function (pair) {
+                var k = pair[0];
+                var idx = list.indexOf(k);
+                var $chip = $('<button type="button" class="failover-chip"></button>').attr('data-p', k);
+                if (k === def) {
+                    $chip.addClass('is-default-provider').attr('title', '当前默认服务商，无需设为备用');
+                    $chip.text(pair[1]).append('<span class="badge text-bg-secondary" style="font-size:.65rem;">默认</span>');
+                } else if (idx !== -1) {
+                    $chip.addClass('is-active');
+                    $chip.append('<span class="order-badge">' + (idx + 1) + '</span>').append(document.createTextNode(pair[1]));
+                } else {
+                    $chip.text(pair[1]);
+                }
+                $wrap.append($chip);
+            });
+        }
+
+        $wrap.off('click.failoverChips').on('click.failoverChips', '.failover-chip', function () {
+            if (!canEdit) { return; }
+            var k = String($(this).data('p') || '');
+            var def = defSel ? defSel.value : '';
+            if (k === def) { return; }
+            var list = cleanList();
+            var idx = list.indexOf(k);
+            if (idx === -1) { list.push(k); } else { list.splice(idx, 1); }
+            input.value = list.join(',');
+            render();
+            $(input).trigger('change');
+        });
+
+        if (defSel) {
+            $(defSel).off('change.failoverChips').on('change.failoverChips', function () {
+                var cleaned = cleanList().join(',');
+                if (input.value !== cleaned) {
+                    input.value = cleaned;
+                    $(input).trigger('change');
+                }
+                render();
+            });
+        }
+        render();
+    }
+    setupFailoverPicker('mail');
+    setupFailoverPicker('sms');
 
     function setBlockOpen($block, open) {
         $block.toggleClass('is-open', open);
@@ -1149,28 +1459,270 @@ $canEdit = !empty($can_edit);
         });
     });
 
+    function tabLabel(key) {
+        for (var i = 0; i < tabDefs.length; i++) { if (tabDefs[i].key === key) { return tabDefs[i].label; } }
+        return key;
+    }
+
+    function paneSnapshot(key) {
+        var out = [];
+        $(tabPaneId(key)).find('input, select, textarea').each(function () {
+            if (!this.name) { return; }
+            var t = (this.type || '').toLowerCase();
+            if (t === 'checkbox' || t === 'radio') {
+                if (this.checked) { out.push([this.name, this.value || '1']); }
+            } else {
+                out.push([this.name, this.value]);
+            }
+        });
+        return JSON.stringify(out);
+    }
+
+    tabDefs.forEach(function (d) { savedSnapshots[d.key] = paneSnapshot(d.key); });
+
+    function dirtyKeys() {
+        var keys = [];
+        tabDefs.forEach(function (d) { if (paneSnapshot(d.key) !== savedSnapshots[d.key]) { keys.push(d.key); } });
+        return keys;
+    }
+
+    function refreshDirtyUI() {
+        $('.settings-tabs .nav-link').removeClass('is-dirty');
+        var dirty = dirtyKeys();
+        dirty.forEach(function (k) { $('#' + k + '-tab').addClass('is-dirty'); });
+        if (!canEdit) { return; }
+        var curDirty = dirty.indexOf(currentKey) !== -1;
+        var others = dirty.filter(function (k) { return k !== currentKey; }).length;
+        var $txt = $('#saveStatusText');
+        if (curDirty) {
+            $txt.html('<span style="color:#d97706;"><i class="fa-solid fa-circle-exclamation me-1"></i>「' + tabLabel(currentKey) + '」有未保存的修改</span>' + (others ? ' <span class="text-muted ms-1">（另有 ' + others + ' 个标签页待保存）</span>' : ''));
+        } else {
+            $txt.html('<span style="color:#198754;"><i class="fa-solid fa-circle-check me-1"></i>「' + tabLabel(currentKey) + '」已同步</span>' + (lastSavedAt ? ' <span class="text-muted ms-1">上次保存 ' + lastSavedAt + '</span>' : '') + (others ? ' <span class="ms-1" style="color:#d97706;">（另有 ' + others + ' 个标签页待保存）</span>' : ''));
+        }
+        $('#btnSaveLabel').text('保存' + tabLabel(currentKey));
+    }
+
+    // 缓存驱动切换：仅 Redis 驱动显示 Redis 连接配置
+    function updateCachePanels() {
+        var statusEl = document.getElementById('cache.status');
+        var driverEl = document.getElementById('cache.default');
+        if (!statusEl || !driverEl) { return; }
+        var status = statusEl.value;
+        var driver = driverEl.value;
+        $('#cacheRedisPanel').toggle(driver === 'redis');
+        var note = '';
+        if (driver !== 'redis' && status !== 'enabled') {
+            note = '缓存当前已禁用且使用文件驱动，无需配置 Redis；切换上方选项即可调整。';
+        } else if (driver !== 'redis') {
+            note = '当前使用文件缓存驱动，无需填写 Redis 连接信息；缓存驱动选择「Redis 缓存」后可配置连接。';
+        } else if (status !== 'enabled') {
+            note = 'Redis 连接信息可预先填写，「缓存状态」切换为「启用」保存后生效。';
+        }
+        $('#cacheDriverNote').text(note).toggle(note !== '');
+    }
+    $(document).off('change.cachePanel').on('change.cachePanel', '#cache\\.status, #cache\\.default', function () {
+        updateCachePanels();
+    });
+    updateCachePanels();
+
+    // 网站简介字数统计
+    function updateDescCounter() {
+        var el = document.getElementById('website.description');
+        var len = el ? Array.from(el.value || '').length : 0;
+        $('[data-target="website.description"]').text(len + '/200');
+    }
+    updateDescCounter();
+    $(document).off('input.descCounter').on('input.descCounter', '#website\\.description', updateDescCounter);
+
+    $('#btnFillCurrentUrl').off('click.fillUrl').on('click.fillUrl', function () {
+        if (!canEdit) { return; }
+        document.getElementById('website.url').value = window.location.origin;
+        $('#website\\.url').trigger('input');
+    });
+
+    // 变更追踪与离开提醒
+    $(document).off('input.settingsDirty change.settingsDirty')
+        .on('input.settingsDirty change.settingsDirty', '#zapForm', function () {
+            refreshDirtyUI();
+        });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (canEdit && dirtyKeys().length) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // 捕获阶段拦截侧边栏导航，避免 PJAX 局部跳转绕过 beforeunload
+    document.addEventListener('click', function (e) {
+        if (!canEdit || !dirtyKeys().length) { return; }
+        var link = e.target && e.target.closest ? e.target.closest('aside a[href], .app-sidebar a[href]') : null;
+        if (!link) { return; }
+        var href = link.getAttribute('href');
+        if (!href || href === '#' || href.indexOf('javascript:') === 0) { return; }
+        e.preventDefault();
+        e.stopPropagation();
+        confirmDialog('有未保存的修改', '当前还有标签页存在未保存的修改，离开后将丢失。确定离开吗？', '仍然离开', true).then(function (ok) {
+            if (ok) { window.location.href = href; }
+        });
+    }, true);
+
+    function applyReadOnly() {
+        if (canEdit) { return; }
+        $form.find('input, select, textarea').prop('disabled', true);
+        $('#btnClearCache, #btnTestEmail, #btnTestSms, #storageTestBtn, #btnFillCurrentUrl, .btn-secret-eye').hide();
+        $form.find('input[name="secrets_clear[]"]').closest('label').hide();
+    }
+
+    $(function () {
+        $('.settings-tabs .nav-link').each(function () {
+            if (!$(this).find('.tab-dirty-dot').length) {
+                $(this).append('<span class="tab-dirty-dot" title="有未保存的修改"></span>');
+            }
+        });
+
+        applyReadOnly();
+
+        $(document).off('shown.bs.tab.settingsTab').on('shown.bs.tab.settingsTab', '.settings-tabs button[data-bs-toggle="tab"]', function (e) {
+            var id = (e.target && e.target.id) || '';
+            var key = id.replace(/-tab$/, '');
+            if (!key || !tabPaneId(key)) { return; }
+            currentKey = key;
+            try { history.replaceState(null, '', '#' + key); } catch (err) {}
+            refreshDirtyUI();
+        });
+
+        var initialTab = '';
+        try {
+            var qp = new URLSearchParams(window.location.search).get('tab');
+            initialTab = qp || (window.location.hash || '').replace(/^#/, '').replace(/-tab$/, '');
+        } catch (err) {}
+        var exists = tabDefs.some(function (d) { return d.key === initialTab; });
+        if (!exists) { initialTab = 'general'; }
+        currentKey = initialTab;
+        if (window.bootstrap && bootstrap.Tab) {
+            var tabEl = document.getElementById(initialTab + '-tab');
+            if (tabEl && !tabEl.classList.contains('active')) {
+                bootstrap.Tab.getOrCreateInstance(tabEl).show();
+            }
+        }
+        refreshDirtyUI();
+    });
+
+    function validateActivePane(key) {
+        var $firstInvalid = $();
+        $(tabPaneId(key)).find('input, select, textarea').each(function () {
+            var $el = $(this);
+            var t = (this.type || '').toLowerCase();
+            if (this.disabled || t === 'hidden' || t === 'button' || t === 'submit') { return; }
+            if (!$el.is(':visible')) { return; }
+            if (!$el.valid() && !$firstInvalid.length) { $firstInvalid = $el; }
+        });
+        if ($firstInvalid.length) {
+            var $block = $firstInvalid.closest('.provider-block');
+            if ($block.length) { setBlockOpen($block, true); }
+            $firstInvalid.closest('details').prop('open', true);
+            setTimeout(function () {
+                try { $firstInvalid[0].scrollIntoView({behavior: 'smooth', block: 'center'}); } catch (e) {}
+                $firstInvalid.trigger('focus');
+            }, 60);
+            notify('「' + tabLabel(key) + '」中有必填项未填或格式不正确，请查看红色提示', bgWarning);
+            return false;
+        }
+        return true;
+    }
+
+    function collectScopeData(key) {
+        var $fields = $(tabPaneId(key)).find('input, select, textarea').filter(function () {
+            var t = (this.type || '').toLowerCase();
+            if (this.disabled || t === 'button' || t === 'submit') { return false; }
+            if ((t === 'checkbox' || t === 'radio') && !this.checked) { return false; }
+            return true;
+        });
+        var arr = $fields.serializeArray();
+        arr.push({name: 'scope', value: key});
+        return arr;
+    }
+
     var saving = false;
     function doSave() {
-        if (saving || !$form.length) {
+        if (!canEdit || saving || !$form.length) { return false; }
+        var key = currentKey;
+        if (!validateActivePane(key)) { return false; }
+
+        if (key === 'server') {
+            var newPrefix = String((document.getElementById('server.admin_prefix') || {}).value || '').replace(/^\//, '').trim();
+            var maintChecked = !!(document.getElementById('server.maintenance') && document.getElementById('server.maintenance').checked);
+            var chain = Promise.resolve(true);
+            if (newPrefix !== initialServer.admin_prefix) {
+                var previewUrl = window.location.origin + '/' + newPrefix;
+                chain = confirmDialog('确认修改后台路径前缀？', '保存后新后台地址为 ' + previewUrl + '，旧地址将失效。系统将在保存后引导你跳转新地址。', '确认修改', true);
+            }
+            chain.then(function (ok) {
+                if (!ok) { return false; }
+                if (maintChecked && !initialServer.maintenance) {
+                    return confirmDialog('确认开启维护模式？', '开启后前台所有访客访问将显示「系统维护中」（HTTP 503），后台仍可正常访问以关闭维护。', '开启维护模式', true);
+                }
+                return true;
+            }).then(function (ok) {
+                if (ok) { sendSave(key); }
+            });
             return false;
         }
-        if (!$form.valid()) {
-            notify('必填项不能为空或格式不正确', bgWarning);
-            return false;
-        }
+
+        sendSave(key);
+        return false;
+    }
+
+    function sendSave(key) {
+        if (saving) { return; }
         saving = true;
         var $btn = $('#btnSaveSettings');
         var btnHtml = $btn.html();
-        var load = Zap.loading('正在保存，请稍后');
         $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>保存中...');
+
         $.ajax({
             url: urls.save,
             method: 'POST',
-            data: $form.serialize(),
+            data: collectScopeData(key),
             dataType: 'json'
         }).done(function (data) {
             if (data && data.code === 0) {
-                notify(data.msg || '保存成功', bgSuccess);
+                savedSnapshots[key] = paneSnapshot(key);
+                if (key === 'server') {
+                    var prefixInput = document.getElementById('server.admin_prefix');
+                    var maintInput = document.getElementById('server.maintenance');
+                    initialServer.admin_prefix = prefixInput ? prefixInput.value.replace(/^\//, '').trim() : initialServer.admin_prefix;
+                    initialServer.maintenance = maintInput ? maintInput.checked : initialServer.maintenance;
+                }
+                var now = new Date();
+                lastSavedAt = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2) + ':' + ('0' + now.getSeconds()).slice(-2);
+                refreshDirtyUI();
+
+                if (data.data && data.data.admin_prefix_changed && data.data.new_admin_url) {
+                    var newUrl = String(data.data.new_admin_url);
+                    if (window.Swal) {
+                        var $box = $('<div class="text-start"></div>');
+                        $box.append($('<p class="small mb-2"></p>').text('新的后台设置页地址（可全选复制保存）：'));
+                        $box.append($('<input type="text" class="form-control" readonly>').val(newUrl).on('focus click', function () { this.select(); }));
+                        Swal.fire({
+                            icon: 'success',
+                            title: '后台访问地址已变更',
+                            html: $box[0],
+                            showCancelButton: true,
+                            reverseButtons: true,
+                            confirmButtonText: '立即前往新后台',
+                            cancelButtonText: '留在当前页',
+                            confirmButtonColor: '#0d6efd'
+                        }).then(function (r) {
+                            if (r.isConfirmed) { window.location.href = newUrl; }
+                        });
+                    } else {
+                        notify(data.msg || '保存成功', bgSuccess);
+                    }
+                } else {
+                    notify(data.msg || '保存成功', bgSuccess);
+                }
             } else {
                 notify((data && data.msg) || '保存失败', bgDanger);
             }
@@ -1178,44 +1730,48 @@ $canEdit = !empty($can_edit);
             notify(requestErrorText(xhr, '保存请求失败'), bgDanger);
         }).always(function () {
             saving = false;
-            load.dispose();
             $btn.prop('disabled', false).html(btnHtml);
         });
-        return false;
     }
 
     $('#btnSaveSettings').off('click.settingsSave').on('click.settingsSave', doSave);
+    $form.off('submit.settingsSave').on('submit.settingsSave', function (e) {
+        e.preventDefault();
+        doSave();
+    });
+    $(document).off('keydown.settingsHotkey').on('keydown.settingsHotkey', function (e) {
+        if (canEdit && (e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 's') {
+            e.preventDefault();
+            doSave();
+        }
+    });
 
     var clearing = false;
     function doClearCache() {
-        if (clearing) {
-            return;
-        }
-        if (!window.confirm('确定要清空当前缓存驱动中的所有缓存数据吗？')) {
-            return;
-        }
-        clearing = true;
-        var $btn = $('#btnClearCache');
-        var btnHtml = $btn.html();
-        var load = Zap.loading('正在清空缓存，请稍后');
-        $btn.prop('disabled', true);
-        $.ajax({
-            url: urls.cacheClear,
-            method: 'POST',
-            data: {type: 'cache'},
-            dataType: 'json'
-        }).done(function (data) {
-            if (data && data.code === 0) {
-                notify(data.msg || '缓存已清空', bgSuccess);
-            } else {
-                notify((data && data.msg) || '清理缓存失败', bgDanger);
-            }
-        }).fail(function (xhr) {
-            notify(requestErrorText(xhr, '清理缓存请求失败'), bgDanger);
-        }).always(function () {
-            clearing = false;
-            load.dispose();
-            $btn.prop('disabled', false).html(btnHtml);
+        if (clearing || !canEdit) { return; }
+        confirmDialog('清空全部缓存', '确定要清空当前缓存驱动中的所有缓存数据吗？清空后下次访问会自动重建缓存。', '确认清空', true).then(function (ok) {
+            if (!ok) { return; }
+            clearing = true;
+            var $btn = $('#btnClearCache');
+            var btnHtml = $btn.html();
+            $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>清空中...');
+            $.ajax({
+                url: urls.cacheClear,
+                method: 'POST',
+                data: {type: 'cache'},
+                dataType: 'json'
+            }).done(function (data) {
+                if (data && data.code === 0) {
+                    notify(data.msg || '缓存已清空', bgSuccess);
+                } else {
+                    notify((data && data.msg) || '清理缓存失败', bgDanger);
+                }
+            }).fail(function (xhr) {
+                notify(requestErrorText(xhr, '清理缓存请求失败'), bgDanger);
+            }).always(function () {
+                clearing = false;
+                $btn.prop('disabled', false).html(btnHtml);
+            });
         });
     }
 
@@ -1223,9 +1779,7 @@ $canEdit = !empty($can_edit);
 
     var sendingMail = false;
     function doSendTestEmail() {
-        if (sendingMail) {
-            return;
-        }
+        if (sendingMail || !canEdit) { return; }
         var testEmail = String($('#test_email').val() || '').trim();
         if (!testEmail) {
             notify('请输入测试邮箱地址', bgWarning);
@@ -1238,8 +1792,7 @@ $canEdit = !empty($can_edit);
         sendingMail = true;
         var $btn = $('#btnTestEmail');
         var btnHtml = $btn.html();
-        var load = Zap.loading('正在发送测试邮件，请稍后');
-        $btn.prop('disabled', true);
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>发送中...');
         $.ajax({
             url: urls.mailTest,
             method: 'POST',
@@ -1255,7 +1808,6 @@ $canEdit = !empty($can_edit);
             notify(requestErrorText(xhr, '测试邮件请求失败'), bgDanger);
         }).always(function () {
             sendingMail = false;
-            load.dispose();
             $btn.prop('disabled', false).html(btnHtml);
         });
     }
@@ -1264,9 +1816,7 @@ $canEdit = !empty($can_edit);
 
     var sendingSms = false;
     function doSendTestSms() {
-        if (sendingSms) {
-            return;
-        }
+        if (sendingSms || !canEdit) { return; }
         var phone = String($('#test_phone').val() || '').trim();
         var template = String($('#test_template').val() || '').trim();
         var params = String($('#test_params').val() || '').trim() || '{}';
@@ -1283,8 +1833,7 @@ $canEdit = !empty($can_edit);
         sendingSms = true;
         var $btn = $('#btnTestSms');
         var btnHtml = $btn.html();
-        var load = Zap.loading('正在发送测试短信，请稍后');
-        $btn.prop('disabled', true);
+        $btn.prop('disabled', true).html('<i class="fa-solid fa-spinner fa-spin me-1"></i>发送中...');
         $.ajax({
             url: urls.smsTest,
             method: 'POST',
@@ -1300,7 +1849,6 @@ $canEdit = !empty($can_edit);
             notify(requestErrorText(xhr, '测试短信请求失败'), bgDanger);
         }).always(function () {
             sendingSms = false;
-            load.dispose();
             $btn.prop('disabled', false).html(btnHtml);
         });
     }

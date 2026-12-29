@@ -59,6 +59,16 @@ class Category
         $this->treeCache = [];
     }
 
+    /** 预热单行请求级缓存：复用上游已查出的整行数据，避免按 id 重复查询 */
+    public function primeRowCache(array $row): void
+    {
+        $pk = $this->primaryKey;
+        if (!empty($row[$pk])) {
+            $id = (int) $row[$pk];
+            $this->rowCache[$id] = array_merge($this->rowCache[$id] ?? [], $row);
+        }
+    }
+
     public function __construct(string $table, string $primaryKey = 'id', string $parentColumn = 'pid', string $pathColumn = 'path', string $levelColumn = 'level')
     {
         $this->table = $table;

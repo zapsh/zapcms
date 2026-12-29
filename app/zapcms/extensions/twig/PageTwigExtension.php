@@ -31,6 +31,7 @@ class PageTwigExtension extends AbstractExtension implements GlobalsInterface
         return [
             // 站点 / 主题资源
             new TwigFunction('theme_url', fn($path = null) => \theme_url($path), $html),
+            new TwigFunction('theme_asset', fn($path = null) => \theme_url($path) . '?v=' . (is_file(\theme_path((string) $path)) ? (string) filemtime(\theme_path((string) $path)) : '1')),
             new TwigFunction('base_url', fn($path = '') => \base_url($path), $html),
             new TwigFunction('home_url', fn() => \home_url(), $html),
             new TwigFunction('site_url', fn($path = '') => \site_url($path), $html),

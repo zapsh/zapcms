@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" zoomAndPan="magnify" viewBox="0 0 768 247.499998" height="330" preserveAspectRatio="xMidYMid meet" version="1.0">
   <defs>
     <linearGradient id="blueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#1e6bff"/>
-      <stop offset="100%" style="stop-color:#0a3fa8"/>
+      <stop offset="0%" style="stop-color:#2b5cc5"/>
+      <stop offset="100%" style="stop-color:#1e3f8a"/>
     </linearGradient>
     <g/>
   </defs>
