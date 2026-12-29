@@ -12,8 +12,13 @@ $childLastId = [];
 ?>
 <nav class="navbar navbar-expand-lg navbar-default">
     <div class="container">
+        <?php
+        $brandCustomLogo = trim((string) option('website.logo', ''));
+        $brandLogoSrc = function_exists('site_logo_url') ? site_logo_url(theme_url('img/zap_logo_green.svg')) : ($brandCustomLogo !== '' ? $brandCustomLogo : theme_url('img/zap_logo_green.svg'));
+        $brandTitle = trim((string) option('website.title', 'ZAP CMS')) ?: 'ZAP CMS';
+        ?>
         <a href="<?php echo home_url(); ?>" class="navbar-brand">
-            <img src="<?php echo theme_url(); ?>/img/zap_logo_green.svg" width="120" alt="ZAP CMS Logo">
+            <img src="<?php echo htmlspecialchars($brandLogoSrc, ENT_QUOTES); ?>"<?php echo $brandCustomLogo === '' ? ' width="120"' : ' style="width:auto;max-width:220px;object-fit:contain;"'; ?> alt="<?php echo htmlspecialchars($brandTitle, ENT_QUOTES); ?>">
         </a>
         <button type="button" class="navbar-toggler navbar-toggle" data-bs-toggle="collapse" data-bs-target="#bs-navbar-collapse" aria-controls="bs-navbar-collapse" aria-expanded="false" aria-label="<?php echo __t('front.expand_nav', '展开导航'); ?>">
             <i class="fa fa-bars"></i>

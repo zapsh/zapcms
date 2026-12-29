@@ -50,6 +50,10 @@ if (trim((string)$state['pageDescription']) === '') {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <?php $faviconUrl = function_exists('site_favicon_url') ? site_favicon_url() : ''; ?>
+    <?php if ($faviconUrl !== ''): ?>
+    <link rel="icon" href="<?php echo htmlspecialchars($faviconUrl, ENT_QUOTES); ?>">
+    <?php endif; ?>
     <?php echo $state->printMeta(); ?>
     <?php $cssUrl = static function (string $rel): string {
         $p = theme_path($rel);

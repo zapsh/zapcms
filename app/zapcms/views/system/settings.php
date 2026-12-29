@@ -90,6 +90,27 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
 
 #website\.head_script, #website\.foot_script { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
 
+.brand-logo-preview { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-bottom: .6rem; }
+.blp-stage { position: relative; height: 72px; border-radius: .6rem; border: 1px solid var(--bs-border-color); display: flex; align-items: center; justify-content: center; padding: 10px 12px; overflow: hidden; }
+.blp-stage-dark { background: linear-gradient(135deg, #0f172a, #1e293b); color: rgba(255,255,255,.5); }
+.blp-stage-light { background: #fff; color: #6c757d; }
+.blp-stage img { max-height: 48px; max-width: 100%; width: auto; object-fit: contain; display: none; }
+.blp-stage.has-img img { display: block; }
+.blp-stage.has-img .blp-empty { display: none; }
+.blp-empty { font-size: .74rem; }
+.blp-tag { position: absolute; top: 4px; right: 7px; font-size: .64rem; opacity: .55; }
+.blp-stage-dark .blp-tag { color: #cbd5e1; }
+.brand-favicon-preview { margin-bottom: .6rem; border: 1px solid var(--bs-border-color); border-radius: .6rem; overflow: hidden; background: var(--bs-tertiary-bg); }
+.bfp-browser-bar { padding: 8px 10px 0; background: rgba(15,23,42,.06); }
+.bfp-tab { display: inline-flex; align-items: center; gap: .45rem; max-width: 240px; padding: 5px 11px; border-radius: 8px 8px 0 0; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-bottom: 0; font-size: .76rem; color: var(--bs-body-color); box-shadow: 0 -1px 4px rgba(15,23,42,.04); }
+.bfp-tab img { width: 16px; height: 16px; object-fit: contain; display: none; flex-shrink: 0; }
+.bfp-tab.has-img img { display: block; }
+.bfp-tab .bfp-default-icon { color: #64748b; font-size: 13px; }
+.bfp-tab.has-img .bfp-default-icon { display: none; }
+.bfp-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bfp-tab-close { margin-left: 4px; color: var(--bs-secondary-color); font-size: .85rem; line-height: 1; }
+.brand-logo-preview, .brand-favicon-preview { max-width: 100%; }
+
 @media (max-width: 991.98px) {
     .settings-tabs { flex-wrap: nowrap !important; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: none; }
     .settings-tabs::-webkit-scrollbar { display: none; }
@@ -192,6 +213,75 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
                                     <input type="text" inputmode="url" class="form-control" id="website.url" name="options[website.url]"
                                            placeholder="https://example.com" value="<?php echo htmlspecialchars($options['website.url'] ?? '', ENT_QUOTES);?>" />
                                     <div class="form-text">需为完整的 <code>http://</code> 或 <code>https://</code> 地址（末尾 <code>/</code> 保存时自动去除），用于固定链接、附件绝对地址等；留空则自动使用当前访问地址。</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 品牌标识：网站 Logo 与浏览器图标（ICO） -->
+                        <div class="form-section">
+                            <div class="form-section-head">
+                                <span class="sec-icon"><i class="fa-solid fa-image"></i></span>
+                                <h6>品牌标识</h6>
+                                <span class="sec-desc">网站 Logo 与浏览器标签页图标（Favicon / ICO），所有前台主题通用</span>
+                            </div>
+                            <div class="row g-3 align-items-start">
+                                <div class="col-lg-7">
+                                    <label for="website.logo" class="form-label small">网站 Logo</label>
+                                    <div class="brand-logo-preview">
+                                        <div class="blp-stage blp-stage-dark<?php echo trim((string)($options['website.logo'] ?? '')) !== '' ? ' has-img' : ''; ?>" id="logoStageDark">
+                                            <span class="blp-tag">深色背景</span>
+                                            <img id="logoPreviewDark" src="<?php echo htmlspecialchars(trim((string)($options['website.logo'] ?? '')), ENT_QUOTES); ?>" alt="Logo 深色底预览">
+                                            <span class="blp-empty">当前使用主题默认 Logo</span>
+                                        </div>
+                                        <div class="blp-stage blp-stage-light<?php echo trim((string)($options['website.logo'] ?? '')) !== '' ? ' has-img' : ''; ?>" id="logoStageLight">
+                                            <span class="blp-tag">浅色背景</span>
+                                            <img id="logoPreviewLight" src="<?php echo htmlspecialchars(trim((string)($options['website.logo'] ?? '')), ENT_QUOTES); ?>" alt="Logo 浅色底预览">
+                                            <span class="blp-empty">当前使用主题默认 Logo</span>
+                                        </div>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" class="form-control" id="website.logo" name="options[website.logo]"
+                                               maxlength="500" placeholder="留空使用主题默认 Logo，也可从媒体库选择或粘贴图片地址"
+                                               value="<?php echo htmlspecialchars(trim((string)($options['website.logo'] ?? '')), ENT_QUOTES); ?>" />
+                                        <button type="button" class="btn btn-outline-primary js-brand-btn" data-zap-toggle="image"
+                                                data-zap-target="[id='website.logo']" data-zap-size="original"
+                                                <?php echo $canEdit ? '' : 'style="display:none;"'; ?>>
+                                            <i class="fa-solid fa-folder-open me-1"></i>选择图片
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary js-brand-clear" data-input="website.logo"
+                                                title="清空并恢复主题默认 Logo" <?php echo $canEdit ? '' : 'style="display:none;"'; ?>>
+                                            <i class="fa-solid fa-rotate-left"></i>
+                                        </button>
+                                    </div>
+                                    <div class="form-text">建议透明底 PNG 或 SVG，比例约 2:1～3:1、显示高度约 40px；左侧预览同时模拟深浅底色效果。保存后前台即时生效。</div>
+                                </div>
+                                <div class="col-lg-5">
+                                    <label for="website.favicon" class="form-label small">浏览器图标（Favicon / ICO）</label>
+                                    <div class="brand-favicon-preview">
+                                        <div class="bfp-browser-bar">
+                                            <div class="bfp-tab<?php echo trim((string)($options['website.favicon'] ?? '')) !== '' ? ' has-img' : ''; ?>" id="faviconTabPreview">
+                                                <i class="fa-solid fa-globe bfp-default-icon"></i>
+                                                <img id="faviconPreviewImg" src="<?php echo htmlspecialchars(trim((string)($options['website.favicon'] ?? '')), ENT_QUOTES); ?>" alt="">
+                                                <span class="bfp-tab-title" id="faviconPreviewTitle"><?php echo e(trim((string)($options['website.title'] ?? '')) ?: 'ZAP CMS'); ?></span>
+                                                <span class="bfp-tab-close">×</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" class="form-control" id="website.favicon" name="options[website.favicon]"
+                                               maxlength="500" placeholder="留空不自定义，可填写 .ico / .png 路径"
+                                               value="<?php echo htmlspecialchars(trim((string)($options['website.favicon'] ?? '')), ENT_QUOTES); ?>" />
+                                        <button type="button" class="btn btn-outline-primary js-brand-btn" data-zap-toggle="image"
+                                                data-zap-target="[id='website.favicon']" data-zap-size="original"
+                                                <?php echo $canEdit ? '' : 'style="display:none;"'; ?>>
+                                            <i class="fa-solid fa-folder-open me-1"></i>选择图标
+                                        </button>
+                                        <button type="button" class="btn btn-outline-secondary js-brand-clear" data-input="website.favicon"
+                                                title="清空图标" <?php echo $canEdit ? '' : 'style="display:none;"'; ?>>
+                                            <i class="fa-solid fa-rotate-left"></i>
+                                        </button>
+                                    </div>
+                                    <div class="form-text">建议 <code>32×32</code> 或 <code>64×64</code> 的 <code>.ico</code> 或正方形透明 PNG；选择后上方模拟浏览器标签页会实时预览效果。</div>
                                 </div>
                             </div>
                         </div>
@@ -1856,3 +1946,56 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
     $('#btnTestSms').off('click.settingsSmsTest').on('click.settingsSmsTest', doSendTestSms);
 })(jQuery);
 </script>
+<script>
+(function () {
+    function byId(id) { return document.getElementById(id); }
+    var logoInp = byId('website.logo'), iconInp = byId('website.favicon'), titleInp = byId('website.title');
+    if (!logoInp || !iconInp) { return; }
+
+    function refreshLogo() {
+        var val = logoInp.value.trim();
+        ['logoStageDark', 'logoStageLight'].forEach(function (sid, idx) {
+            var st = byId(sid);
+            if (!st) { return; }
+            var img = st.querySelector('img');
+            st.classList.toggle('has-img', val !== '');
+            if (img) {
+                if (val !== '' && img.getAttribute('src') !== val) { img.src = val; }
+                if (val === '') { img.removeAttribute('src'); }
+            }
+        });
+    }
+    function refreshFavicon() {
+        var val = iconInp.value.trim();
+        var tab = byId('faviconTabPreview'), img = byId('faviconPreviewImg');
+        if (tab) { tab.classList.toggle('has-img', val !== ''); }
+        if (img) {
+            if (val !== '' && img.getAttribute('src') !== val) { img.src = val; }
+            if (val === '') { img.removeAttribute('src'); }
+        }
+    }
+    function refreshTitle() {
+        var t = byId('faviconPreviewTitle');
+        var siteTitle = titleInp ? titleInp.value.trim() : '';
+        if (t) { t.textContent = siteTitle !== '' ? siteTitle : 'ZAP CMS'; }
+    }
+
+    logoInp.addEventListener('input', refreshLogo);
+    logoInp.addEventListener('change', refreshLogo);
+    iconInp.addEventListener('input', refreshFavicon);
+    iconInp.addEventListener('change', refreshFavicon);
+    if (titleInp) { titleInp.addEventListener('input', refreshTitle); }
+
+    document.querySelectorAll('.js-brand-clear').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            var inp = byId(btn.getAttribute('data-input'));
+            if (!inp) { return; }
+            inp.value = '';
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            inp.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+})();
+</script>
+

@@ -35,6 +35,8 @@ class PageTwigExtension extends AbstractExtension implements GlobalsInterface
             new TwigFunction('base_url', fn($path = '') => \base_url($path), $html),
             new TwigFunction('home_url', fn() => \home_url(), $html),
             new TwigFunction('site_url', fn($path = '') => \site_url($path), $html),
+            new TwigFunction('site_logo_url', fn(string $default = '') => \site_logo_url($default)),
+            new TwigFunction('site_favicon_url', fn() => \site_favicon_url()),
             new TwigFunction('locale_site_url', fn($path = '', $locale = null) => \locale_site_url($path, $locale), $html),
             new TwigFunction('append_url_suffix', fn($url) => \append_url_suffix($url), $html),
 

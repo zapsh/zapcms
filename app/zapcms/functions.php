@@ -1303,3 +1303,42 @@ function ad_items(string $code): array
 {
     return \zapcms\services\LinkManager::activeItems($code);
 }
+
+/**
+ * 站点品牌资源地址（Logo / Favicon）：本地文件自动追加 filemtime 防浏览器缓存旧图。
+ */
+function brand_asset_url(string $path): string
+{
+    $path = trim($path);
+    if ($path === '') {
+        return '';
+    }
+    if ($path[0] === '/' && (strlen($path) < 2 || $path[1] !== '/') && !str_contains($path, '?')) {
+        $rel = parse_url($path, PHP_URL_PATH);
+        if (is_string($rel) && $rel !== '') {
+            $local = rtrim((string) constant('APP_ROOT'), '/') . $rel;
+            if (is_file($local)) {
+                return $path . '?v=' . (int) filemtime($local);
+            }
+        }
+    }
+    return $path;
+}
+
+/**
+ * 网站 Logo 完整地址：未配置时返回传入的主题默认 Logo 地址。
+ */
+function site_logo_url(string $default = ''): string
+{
+    $logo = trim((string) option('website.logo', ''));
+    return $logo !== '' ? brand_asset_url($logo) : $default;
+}
+
+/**
+ * 网站浏览器图标（Favicon）完整地址：未配置时返回空字符串（不输出 <link rel="icon">）。
+ */
+function site_favicon_url(): string
+{
+    $icon = trim((string) option('website.favicon', ''));
+    return $icon !== '' ? brand_asset_url($icon) : '';
+}

@@ -212,6 +212,7 @@ class SystemController extends AdminController
                     'website.title', 'website.slogan', 'website.url', 'website.keywords',
                     'website.description', 'website.icp', 'website.copyright', 'website.address',
                     'website.tel', 'website.email', 'website.market_api',
+                    'website.logo', 'website.favicon',
                 ],
                 'secret_groups' => [],
                 'sections' => ['options'],
@@ -328,6 +329,23 @@ class SystemController extends AdminController
             if ($options['website.email'] !== '' && filter_var($options['website.email'], FILTER_VALIDATE_EMAIL) === false) {
                 return $err('联系邮箱格式不正确，请输入有效的邮箱地址');
             }
+        }
+        foreach (['website.logo' => '网站 Logo', 'website.favicon' => '网站图标（ICO）'] as $imgKey => $imgLabel) {
+            if (!array_key_exists($imgKey, $options)) {
+                continue;
+            }
+            $imgVal = trim($options[$imgKey]);
+            if (mb_strlen($imgVal) > 500) {
+                return $err($imgLabel . '地址长度不能超过 500 字符');
+            }
+            if ($imgVal !== '') {
+                $isLocalPath = str_starts_with($imgVal, '/') && !str_starts_with($imgVal, '//')
+                    && preg_match('/[\x00-\x20<>"\\\\]/', $imgVal) !== 1;
+                if (!$isLocalPath && !$httpUrl($imgVal)) {
+                    return $err($imgLabel . '须为站内路径（如 /storage/images/logo.png）或完整的 http://、https:// 地址');
+                }
+            }
+            $options[$imgKey] = $imgVal;
         }
         if (isset($options['website.market_api'])) {
             $api = trim($options['website.market_api']);

@@ -110,6 +110,11 @@
   - 首页轮播体验修正（`themes/basic/index.php`）：链接为空或 `#` 时输出 `<div class="home-slide-media">` 而非 `<a href="" target="_blank">`，避免点击 Banner 新开重复标签页；本地轮播图自动追加 `?v=filemtime` 版本号避免替换图片后浏览器读旧缓存；默认回退图链接改为空链接
   - 轮播样式适配深蓝背景（`page-styles.css`）：分页点改为半透明白色、当前项为纯白长条胶囊，`.home-slide-media` 统一桌面 450px / 移动端 250px 高度
 - 主题预览提示工具条视觉优化（`app/Startup.php`）：原亮橙色渐变条改为 46px 深海军蓝半透明工具条（`rgba(15,23,42,.97)` + 轻微毛玻璃与细底边），左侧内联 SVG 眼睛图标（浅蓝圆角方块底，不再依赖预览主题的 FontAwesome 字体）+ 「正在预览主题」+ 品牌蓝主题名胶囊徽章 + 细分隔线辅助说明（非线上正式主题，仅管理员可见）；右侧「退出预览」改为描边胶囊按钮（带 × 关闭图标，悬停柔和红色高亮），自带作用域 `<style>` 统一字体与 `box-sizing` 避免被预览主题样式污染；移动端自动隐藏辅助说明并紧凑排布，保持单行不溢出
+- 新增网站 Logo 与浏览器图标（Favicon / ICO）全局设置（位于「设置 → 基础设置 → 站点设置」的「品牌标识」区块，所有前台主题通用）：
+  - 新增 `website.logo`、`website.favicon` 两个 `options` 配置项，纳入 `SystemController::settingsScopeDefinitions()` 的 `general` 白名单，并在 `normalizeSettingsOptions()` 中校验（最长 500 字符，仅允许站内 `/` 路径或合法 `http(s)://` 地址，拒绝 `javascript:`、协议相对外链及控制字符）
+  - 设置页提供「选择图片 / 选择图标」（复用 `Zap.finder` 媒体库选图弹窗与上传，目标使用属性选择器 `[id='website.logo']` 避免点号被解析为 class）、清除按钮（Logo 恢复主题默认、图标留空不自定义）、深浅双色背景 Logo 实时预览与模拟浏览器标签页 Favicon 预览（同步显示站点名称）
+  - 新增全局辅助函数 `brand_asset_url()`（本地文件自动追加 `?v=filemtime` 防换图后浏览器缓存旧图/旧图标）、`site_logo_url($default)`、`site_favicon_url()`，并在 `PageTwigExtension` 注册 `site_logo_url` / `site_favicon_url` 供 Twig 主题调用
+  - 主题接入：`basic` 与 `zap2026` 布局 `<head>` 在配置了 favicon 时输出 `<link rel="icon">`；`basic` 导航栏、`zap2026` 导航栏与页脚 Logo 改为优先读取 `website.logo`（未设置时保留各自默认 SVG，自定义 Logo 自适应宽度并限最大宽 220px 不变形），Logo `alt` 同步站点名称
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
 
