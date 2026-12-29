@@ -51,6 +51,7 @@ $typeIcons = [
     display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
     padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
 }
+.cc-card-head::before, .cc-card-head::after { content: none !important; display: none !important; }
 .cc-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); flex-wrap: wrap; }
 .cc-icon-box {
     width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;

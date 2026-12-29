@@ -81,6 +81,8 @@
   background: #60a5fa;
 }
 .app-sidebar .sidebar-menu > .nav-item > .nav-treeview > .nav-item > .nav-link.active .nav-icon { color: #93c5fd; }
+.app-sidebar .sidebar-menu .nav-treeview .nav-link .nav-icon { flex-shrink: 0; font-size: .8rem; opacity: .9; }
+.app-sidebar .sidebar-menu .nav-treeview .nav-link.active .nav-icon { opacity: 1; }
 
 .app-sidebar .nav-treeview .nav-treeview-nested {
   background-color: transparent;
@@ -127,7 +129,7 @@ body.sidebar-mini:not(.sidebar-open) .app-sidebar .docs-btn i { margin-left: 0 !
                 <?php echo \zapcms\Hook::fire('admin_menu_before'); ?>
                 <li class="nav-item">
                     <a href="<?php echo \zap\facades\Url::action('Index'); ?>" class="nav-link">
-                        <i class="nav-icon fa fa-dashboard"></i>
+                        <i class="nav-icon fa-solid fa-gauge-high"></i>
                         <p><?php echo __t('menu.dashboard', '控制面板'); ?></p>
                     </a>
                 </li>
@@ -181,11 +183,16 @@ body.sidebar-mini:not(.sidebar-open) .app-sidebar .docs-btn i { margin-left: 0 !
                 };
 
                 $iconOf = function ($icon): string {
-                    $icon = (string) ($icon ?: 'fas fa-circle');
-                    if (strpos($icon, 'fa ') !== 0 && !strpos($icon, 'fas ') && !strpos($icon, 'far ') && !strpos($icon, 'fab ')) {
-                        $icon = 'fa ' . $icon;
+                    $icon = trim((string) ($icon ?: 'fas fa-circle'));
+                    // 已带样式前缀（fa / fas / far / fab / fa-solid / fa-regular 等）时原样使用，避免拼出 "fa far" 或 "fa fa-solid"
+                    if (preg_match('/(^|\s)(fa|fas|far|fab|fa-solid|fa-regular|fa-brands|fa-light|fa-duotone|fa-thin)(\s|$)/', $icon)) {
+                        return $icon;
                     }
-                    return $icon;
+                    // 仅写类名（如 fa-home）时补 fa-solid，写裸名称（如 home）时补全为 fa-solid fa-home
+                    if (preg_match('/(^|\s)fa-[a-z0-9-]+/', $icon)) {
+                        return 'fa-solid ' . $icon;
+                    }
+                    return 'fa-solid fa-' . ltrim($icon, '-');
                 };
 
                 /**

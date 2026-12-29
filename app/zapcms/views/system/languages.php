@@ -75,21 +75,26 @@ $canEdit = !empty($can_edit);
     border: 1px solid var(--bs-border-color); border-radius: 999px; padding: .45rem .85rem;
     cursor: pointer; margin: 0; background: var(--bs-body-bg); transition: all .15s ease; user-select: none;
 }
-.la-avail-card:hover { border-color: rgba(13, 110, 253, .4); }
+.la-card-head::before, .la-card-head::after { content: none !important; display: none !important; }
+.la-avail-card:hover { border-color: rgba(13, 110, 253, .45); background: rgba(13, 110, 253, .03); }
 .la-avail-card:has(input:checked), .la-avail-card.is-checked {
-    border-color: #0d6efd; background: rgba(13, 110, 253, .07);
+    border-color: rgba(13, 110, 253, .55); background: rgba(13, 110, 253, .08);
+    box-shadow: 0 0 0 1px rgba(13, 110, 253, .08);
 }
+.la-avail-card.is-checked .la-avail-label { color: #0d6efd; }
+.la-avail-card.is-checked .la-pill { background: #0d6efd; color: #fff; }
 .la-avail-card input { margin: 0; flex-shrink: 0; }
-.la-avail-label { font-size: .83rem; font-weight: 500; color: var(--bs-body-color); }
+.la-avail-card input:checked { background-color: #0d6efd; border-color: #0d6efd; }
+.la-avail-label { font-size: .83rem; font-weight: 500; color: var(--bs-body-color); transition: color .15s ease; }
+[data-bs-theme="dark"] .la-avail-card.is-checked .la-avail-label { color: #6ea8fe; }
 
-.la-custom-group .form-control { border-radius: 0; border-color: var(--bs-border-color); background: var(--bs-body-bg); font-size: .86rem; }
+.la-custom-group .form-control { border-radius: 0 999px 999px 0; border-color: var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); font-size: .86rem; height: 38px; }
 .la-custom-group .input-group-text {
-    border-radius: 999px 0 0 999px; border-color: var(--bs-border-color);
+    border-radius: 999px 0 0 999px; border-color: var(--bs-border-color); width: 40px; justify-content: center;
     background: var(--bs-tertiary-bg); color: #0d6efd;
 }
-.la-custom-group .input-group-text:last-child, .la-custom-group .btn:last-child {
-    border-radius: 0 999px 999px 0; border-color: var(--bs-border-color); background: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
-}
+.la-custom-hint.is-ok { color: #198754; }
+.la-custom-hint.is-warn { color: #d97706; }
 
 .la-opt-card {
     display: flex; align-items: flex-start; gap: .6rem; height: 100%; margin: 0;
@@ -180,7 +185,10 @@ $canEdit = !empty($can_edit);
 
                         <?php if ($restLocales !== []): ?>
                         <hr class="my-4" style="border-color:var(--bs-border-color);">
-                        <div class="la-section-title">可用语言</div>
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="la-section-title mb-0">可用语言</div>
+                            <span class="small text-secondary" id="availLocaleHint" style="font-size:.78rem;">点击标签勾选语言，保存后添加到已启用列表</span>
+                        </div>
                         <div class="d-flex flex-wrap gap-2">
                             <?php foreach ($restLocales as $code): ?>
                             <label class="la-avail-card" style="width:auto;" for="locale_<?php echo e($code); ?>">
@@ -201,7 +209,7 @@ $canEdit = !empty($can_edit);
                             <input type="text" class="form-control" id="custom_locale" name="custom_locale"
                                    placeholder="如 zh_TW，留空则不添加">
                         </div>
-                        <div class="form-text small text-secondary mt-1">支持 BCP-47 写法，如 <code>zh_TW</code>、<code>zh-TW</code>、<code>pt-BR</code></div>
+                        <div class="form-text small text-secondary mt-1" id="customLocaleHint">支持 BCP-47 写法，如 <code>zh_TW</code>、<code>zh-TW</code>、<code>pt-BR</code></div>
 
                         <hr class="my-4" style="border-color:var(--bs-border-color);">
                         <?php
@@ -305,9 +313,15 @@ $canEdit = !empty($can_edit);
     }
 
     function syncCheckedCards() {
+        var picked = 0;
         $('.la-avail-card').each(function () {
-            $(this).toggleClass('is-checked', $(this).find('input[type="checkbox"]').prop('checked'));
+            var isOn = $(this).find('input[type="checkbox"]').prop('checked');
+            $(this).toggleClass('is-checked', isOn);
+            if (isOn) { picked++; }
         });
+        $('#availLocaleHint').text(picked > 0
+            ? '已勾选 ' + picked + ' 种语言，点击「保存设置」后生效'
+            : '点击标签勾选语言，保存后添加到已启用列表');
         $('.la-strategy-group').each(function () {
             var $group = $(this);
             $group.find('.la-opt-card').each(function () {
@@ -404,6 +418,32 @@ $canEdit = !empty($can_edit);
             });
         })
         .on('change.langPage', '.la-avail-check, #languageForm input[name="node_strategy"], #languageForm input[name="catalog_strategy"]', syncCheckedCards)
+        .on('input.langPage', '#custom_locale', function () {
+            var val = String($(this).val() || '').trim();
+            var $hint = $('#customLocaleHint');
+            if (!$hint.length) { return; }
+            if (!$hint.data('originalHtml')) {
+                $hint.data('originalHtml', $hint.html());
+            }
+            if (val === '') {
+                $hint.removeClass('is-ok is-warn').html($hint.data('originalHtml'));
+                return;
+            }
+            var exists = false;
+            $('input[name="locales[]"]').each(function () {
+                if (String($(this).val()).toLowerCase() === val.toLowerCase()) { exists = true; }
+            });
+            $('.la-avail-check').each(function () {
+                if (String($(this).val()).toLowerCase() === val.toLowerCase() && this.checked) { exists = true; }
+            });
+            if (exists) {
+                $hint.removeClass('is-ok').addClass('is-warn').text('该语言已在已启用列表或上方勾选列表中，无需重复添加');
+            } else if (/^[a-zA-Z]{2,3}([_-][a-zA-Z0-9]{2,8})*$/.test(val)) {
+                $hint.removeClass('is-warn').addClass('is-ok').text('格式正确，保存后将作为新语言「' + val + '」添加');
+            } else {
+                $hint.removeClass('is-ok').addClass('is-warn').text('格式不符合 BCP-47 规范，建议使用如 zh_TW、pt-BR 的写法');
+            }
+        })
         .on('submit.langPage', '#languageForm', function (e) {
             e.preventDefault();
             submitLanguages();

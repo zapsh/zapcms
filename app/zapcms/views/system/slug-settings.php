@@ -28,8 +28,12 @@ $keyConfigured = !empty($slug_baidu_key_configured);
 .slug-tabs .nav-link:hover { background: rgba(13,110,253,.06); color: #0d6efd; }
 .slug-tabs .nav-link.active { background: rgba(13,110,253,.1) !important; color: #0d6efd !important; }
 .slug-card .tab-content, .slug-card .card-footer { background: var(--bs-body-bg); }
+.slug-card .tab-content { padding: 1.2rem !important; }
 #zapForm .form-label { font-size: .85rem; font-weight: 500; color: var(--bs-body-color); }
-#zapForm .form-control, #zapForm .form-select { border-radius: .5rem; border-color: var(--bs-border-color); background-color: var(--bs-body-bg); color: var(--bs-body-color); }
+#zapForm .form-control, #zapForm .form-select { border-radius: .5rem; border-color: var(--bs-border-color); background-color: var(--bs-body-bg); color: var(--bs-body-color); padding-top: .4rem; padding-bottom: .4rem; font-size: .86rem; }
+#zapForm .slug-example-list { margin-top: .35rem; font-size: .78rem; line-height: 1.7; color: var(--bs-secondary-color); }
+#zapForm .slug-example-list code { font-size: .74rem; padding: .08rem .4rem; border-radius: .35rem; background: rgba(13,110,253,.08); color: #0d6efd; margin: 0 .1rem; }
+#zapForm .form-control-sm, #zapForm .form-select-sm { font-size: .86rem; }
 #zapForm .soft-note { background: rgba(13,110,253,.06); border: 1px solid rgba(13,110,253,.16); border-radius: .75rem; color: var(--bs-body-color); font-size: .83rem; }
 #zapForm .soft-warning { background: rgba(255,193,7,.1); border: 1px solid rgba(255,193,7,.25); border-radius: .75rem; color: var(--bs-body-color); font-size: .83rem; }
 .preview-table-wrap { border: 1px solid var(--bs-border-color); border-radius: .75rem; overflow: hidden; }
@@ -78,7 +82,7 @@ $keyConfigured = !empty($slug_baidu_key_configured);
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label for="slug.separator" class="form-label">分隔符</label>
-                                <select class="form-select form-select-sm" id="slug.separator" name="options[slug.separator]">
+                                <select class="form-select" id="slug.separator" name="options[slug.separator]">
                                     <option value="-" <?php if (($slug_separator ?? '-') === '-') echo 'selected'; ?>>中划线 ( - )</option>
                                     <option value="_" <?php if (($slug_separator ?? '-') === '_') echo 'selected'; ?>>下划线 ( _ )</option>
                                 </select>
@@ -87,21 +91,21 @@ $keyConfigured = !empty($slug_baidu_key_configured);
 
                             <div class="col-md-6">
                                 <label for="slug.style" class="form-label">生成方式</label>
-                                <select class="form-select form-select-sm" id="slug.style" name="options[slug.style]">
+                                <select class="form-select" id="slug.style" name="options[slug.style]">
                                     <option value="default" <?php if (($slug_style ?? 'default') === 'default') echo 'selected'; ?>>保留中文（默认）</option>
                                     <option value="pinyin" <?php if (($slug_style ?? 'default') === 'pinyin') echo 'selected'; ?>>中文转拼音</option>
                                     <option value="translate" <?php if (($slug_style ?? 'default') === 'translate') echo 'selected'; ?>>中文翻译成英文</option>
                                 </select>
-                                <div class="form-text">
-                                    <strong>保留中文</strong>：保持中文字符不变，清理特殊符号。<br>
-                                    <strong>中文转拼音</strong>：将中文转换为拼音，如「你好世界」→ ni-hao-shi-jie。<br>
-                                    <strong>中文翻译成英文</strong>：通过百度翻译 API 将中文翻译为英文后生成 Slug，如「你好世界」→ hello-world。
+                                <div class="slug-example-list">
+                                    <div><strong class="text-body">保留中文</strong>：保持中文字符不变，清理特殊符号</div>
+                                    <div><strong class="text-body">中文转拼音</strong>：「你好世界」→ <code>ni-hao-shi-jie</code></div>
+                                    <div><strong class="text-body">翻译成英文</strong>：「你好世界」→ <code>hello-world</code>（需配置翻译 API）</div>
                                 </div>
                             </div>
 
                             <div class="col-md-6">
                                 <label for="slug.max_length" class="form-label">最大长度限制</label>
-                                <input type="number" class="form-control form-control-sm" id="slug.max_length"
+                                <input type="number" class="form-control" id="slug.max_length"
                                        name="options[slug.max_length]"
                                        placeholder="0 表示不限制"
                                        min="0" max="200"
@@ -132,14 +136,14 @@ $keyConfigured = !empty($slug_baidu_key_configured);
                             </div>
                             <div class="col-md-6">
                                 <label for="slug.baidu_appid" class="form-label">百度翻译 APP ID</label>
-                                <input type="text" class="form-control form-control-sm font-monospace" id="slug.baidu_appid"
+                                <input type="text" class="form-control font-monospace" id="slug.baidu_appid"
                                        name="options[slug.baidu_appid]"
                                        placeholder="请输入百度翻译平台的 APP ID"
                                        value="<?php echo htmlspecialchars($slug_baidu_appid ?? '', ENT_QUOTES); ?>" />
                             </div>
                             <div class="col-md-6">
                                 <label for="slug.baidu_key" class="form-label">百度翻译密钥（Key）</label>
-                                <input type="password" autocomplete="new-password" class="form-control form-control-sm font-monospace" id="slug.baidu_key"
+                                <input type="password" autocomplete="new-password" class="form-control font-monospace" id="slug.baidu_key"
                                        name="secrets[slug.baidu_key]"
                                        placeholder="<?php echo $keyConfigured ? '已配置，留空保持不变' : '请输入百度翻译平台的密钥'; ?>" />
                                 <?php if (!empty($crypto_available) && $keyConfigured): ?>
@@ -155,7 +159,7 @@ $keyConfigured = !empty($slug_baidu_key_configured);
                             </div>
                             <div class="col-12">
                                 <div class="d-flex align-items-center flex-wrap gap-2">
-                                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="btn-test-translate">
+                                    <button type="button" class="btn btn-outline-primary rounded-pill px-3" style="font-size:.84rem;" id="btn-test-translate">
                                         <i class="fa-solid fa-circle-check me-1"></i>测试翻译接口
                                     </button>
                                     <span id="test-translate-result" class="small"></span>
@@ -170,7 +174,7 @@ $keyConfigured = !empty($slug_baidu_key_configured);
                         <div class="row g-3">
                             <div class="col-12">
                                 <label for="test_title" class="form-label">输入测试文本</label>
-                                <input type="text" class="form-control form-control-sm" id="test_title"
+                                <input type="text" class="form-control" id="test_title"
                                        placeholder="例如：你好世界Hello World" />
                             </div>
                             <div class="col-12">

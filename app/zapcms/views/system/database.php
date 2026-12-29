@@ -17,11 +17,20 @@ $connName = config('database.default');
 $driver   = \zap\DB::connection()->driver;
 
 $dbInfoItems = [];
+$formatRelPath = static function (string $absPath): string {
+    $normPath = str_replace('\\', '/', $absPath);
+    $normBase = rtrim(str_replace('\\', '/', base_path()), '/');
+    if ($normBase !== '' && stripos($normPath, $normBase . '/') === 0) {
+        return substr($normPath, strlen($normBase) + 1);
+    }
+    return $absPath;
+};
+
 if ($driver === 'sqlite') {
     $dsn    = config("database.connections.{$connName}.dsn");
     $dbPath = str_replace('sqlite:', '', $dsn);
-    $dbInfoItems[] = ['label' => '数据库路径', 'value' => $dbPath, 'icon' => 'fa-folder-open'];
-    $dbInfoItems[] = ['label' => '数据库大小', 'value' => \zap\util\FileUtils::sizeOf($dbPath, true), 'icon' => 'fa-hard-drive'];
+    $dbInfoItems[] = ['label' => '数据库路径', 'value' => $formatRelPath($dbPath), 'full_value' => $dbPath, 'icon' => 'fa-folder-open'];
+    $dbInfoItems[] = ['label' => '数据库大小', 'value' => \zap\util\FileUtils::sizeOf($dbPath, true), 'full_value' => '', 'icon' => 'fa-hard-drive'];
 } elseif ($driver === 'mysql' || $driver === 'mariadb') {
     $host   = config("database.connections.{$connName}.host");
     $dbname = config("database.connections.{$connName}.dbname");
@@ -40,12 +49,29 @@ if ($driver === 'sqlite') {
 
 $tableData = [];
 $tablesRaw = \zapcms\support\SysInfo::getDatabaseTableNames();
+$sqliteSizes = [];
+if ($driver === 'sqlite') {
+    try {
+        $sizeRows = \zap\DB::select('SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name');
+        foreach ($sizeRows as $sr) {
+            $sqliteSizes[(string) ($sr['name'] ?? '')] = (int) ($sr['bytes'] ?? 0);
+        }
+    } catch (\Throwable $e) {
+        $sqliteSizes = [];
+    }
+}
 foreach ($tablesRaw as $name) {
     $name  = (string) $name;
     $entry = ['name' => $name, 'rows' => '', 'size' => ''];
 
     try {
-        if ($driver !== 'sqlite') {
+        if ($driver === 'sqlite') {
+            $safeName = str_replace('"', '', $name);
+            $cntRows = \zap\DB::select('SELECT COUNT(*) AS c FROM "' . $safeName . '"');
+            if (!empty($cntRows)) {
+                $entry['rows'] = (int) ($cntRows[0]['c'] ?? 0);
+            }
+        } else {
             $info = \zap\DB::select("SHOW TABLE STATUS LIKE :tname", ['tname' => $name]);
             if (!empty($info)) {
                 $entry['rows'] = (int) ($info[0]['Rows'] ?? 0);
@@ -57,10 +83,16 @@ foreach ($tablesRaw as $name) {
         }
     } catch (\Throwable $e) {}
 
+    if ($driver === 'sqlite' && !empty($sqliteSizes[$name])) {
+        $entry['size'] = \zap\util\Fmt::ByteToHuman($sqliteSizes[$name]);
+    }
+
     $tableData[] = $entry;
 }
 
 $totalTables = count($tableData);
+$hasTableSizes = !empty(array_filter(array_column($tableData, 'size'), static fn($v) => $v !== ''));
+$tableColspan = $hasTableSizes ? 4 : 3;
 $dbSizeText  = '';
 foreach ($dbInfoItems as $infoItem) {
     if ($infoItem['label'] === '数据库大小') {
@@ -90,6 +122,7 @@ foreach ($dbInfoItems as $infoItem) {
     display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
     padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
 }
+.db-card-head::before, .db-card-head::after { content: none !important; display: none !important; }
 .db-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); }
 .db-icon-box {
     width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
@@ -112,12 +145,18 @@ foreach ($dbInfoItems as $infoItem) {
 }
 .db-kv-row:last-child { border-bottom: 0; }
 .db-kv-label { color: var(--bs-secondary-color); font-size: .84rem; flex-shrink: 0; }
-.db-kv-value { font-weight: 500; font-size: .85rem; color: var(--bs-body-color); text-align: right; word-break: break-all; }
+.db-kv-value { font-weight: 500; font-size: .85rem; color: var(--bs-body-color); text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.db-kv-value code { font-size: .82rem; background: var(--bs-tertiary-bg); color: var(--bs-body-color); padding: .2rem .5rem; border-radius: .4rem; white-space: nowrap; }
 .db-note-box {
-    background: var(--bs-tertiary-bg); border-radius: .65rem; padding: .6rem .85rem;
-    font-size: .78rem; color: var(--bs-secondary-color); word-break: break-all;
+    background: var(--bs-tertiary-bg); border-radius: .65rem; padding: .65rem .85rem;
+    font-size: .78rem; color: var(--bs-secondary-color); line-height: 1.65; overflow-wrap: anywhere;
 }
-.db-note-box code { color: var(--bs-body-color); }
+.db-note-box code { color: var(--bs-body-color); white-space: nowrap; font-size: .76rem; }
+.db-filter-group { width: 205px; max-width: 100%; }
+#dbTableFilter { font-size: .8rem; border-radius: 999px !important; border-color: var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); padding-left: 2rem; }
+#dbTableFilter:focus { border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13,110,253,.1); }
+.db-filter-group .db-filter-icon { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); font-size: .74rem; color: var(--bs-secondary-color); pointer-events: none; z-index: 3; }
+.db-filter-wrap { position: relative; }
 .db-table { --bs-table-bg: transparent; }
 .db-table thead th {
     background-color: var(--bs-tertiary-bg); color: var(--bs-secondary-color);
@@ -149,7 +188,11 @@ foreach ($dbInfoItems as $infoItem) {
                 <?php foreach ($dbInfoItems as $item): ?>
                 <div class="db-kv-row">
                     <span class="db-kv-label"><i class="fa <?php echo e($item['icon']); ?> me-2"></i><?php echo e($item['label']); ?></span>
+                    <?php if (!empty($item['full_value'])): ?>
+                    <span class="db-kv-value" title="<?php echo e($item['full_value']); ?>"><code><?php echo e($item['value']); ?></code></span>
+                    <?php else: ?>
                     <span class="db-kv-value"><?php echo e($item['value']); ?></span>
+                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>
@@ -188,7 +231,7 @@ foreach ($dbInfoItems as $infoItem) {
                     <?php endif; ?>
                 </div>
                 <div class="db-note-box mt-3">
-                    <i class="fa fa-folder-open me-1"></i>备份路径：<code><?php echo e(var_path('backups/sql')); ?></code>
+                    <i class="fa fa-folder-open me-1"></i>备份路径：<code title="<?php echo e(var_path('backups/sql')); ?>"><?php echo e($formatRelPath(var_path('backups/sql'))); ?></code>
                     <span class="mx-1">·</span>自动保留最近 <?php echo e(\zapcms\helpers\Database::MAX_BACKUPS); ?> 个备份
                 </div>
             </div>
@@ -206,6 +249,12 @@ foreach ($dbInfoItems as $infoItem) {
                     <span class="db-count-pill">共 <?php echo e($totalTables); ?> 张表</span>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2">
+                    <?php if ($totalTables > 0): ?>
+                    <div class="db-filter-wrap db-filter-group">
+                        <i class="fa fa-magnifying-glass db-filter-icon"></i>
+                        <input type="search" id="dbTableFilter" class="form-control form-control-sm" placeholder="筛选表名…" aria-label="筛选表名">
+                    </div>
+                    <?php endif; ?>
                     <?php if ($dbSizeText !== ''): ?>
                     <span class="db-pill">总占用 <?php echo e($dbSizeText); ?></span>
                     <?php endif; ?>
@@ -221,26 +270,25 @@ foreach ($dbInfoItems as $infoItem) {
                             <tr>
                                 <th style="width: 64px;">#</th>
                                 <th>表名</th>
-                                <?php if ($driver !== 'sqlite'): ?>
-                                <th class="text-end">行数</th>
+                                <th class="text-end" <?php echo $hasTableSizes ? '' : 'style="width: 140px;"'; ?>>行数</th>
+                                <?php if ($hasTableSizes): ?>
                                 <th class="text-end">数据大小</th>
                                 <?php endif; ?>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody id="dbTableBody">
                             <?php if (empty($tableData)): ?>
                             <tr>
-                                <td colspan="<?php echo $driver !== 'sqlite' ? 4 : 2; ?>" class="text-center text-secondary py-5">
+                                <td colspan="<?php echo (int) $tableColspan; ?>" class="text-center text-secondary py-5">
                                     <i class="fa fa-inbox mb-2" style="font-size: 1.8rem; display: block;"></i>
                                     暂无数据表
                                 </td>
                             </tr>
                             <?php else: ?>
                             <?php foreach ($tableData as $idx => $table): ?>
-                            <tr>
+                            <tr data-table-name="<?php echo e(strtolower($table['name'])); ?>">
                                 <td class="text-secondary"><?php echo $idx + 1; ?></td>
                                 <td><code><?php echo e($table['name']); ?></code></td>
-                                <?php if ($driver !== 'sqlite'): ?>
                                 <td class="text-end">
                                     <?php if ($table['rows'] !== ''): ?>
                                     <span class="db-pill"><?php echo number_format($table['rows']); ?> 行</span>
@@ -248,6 +296,7 @@ foreach ($dbInfoItems as $infoItem) {
                                     <span class="text-secondary">—</span>
                                     <?php endif; ?>
                                 </td>
+                                <?php if ($hasTableSizes): ?>
                                 <td class="text-end">
                                     <?php if ($table['size'] !== ''): ?>
                                     <span class="fw-semibold" style="font-variant-numeric:tabular-nums;"><?php echo e($table['size']); ?></span>
@@ -258,6 +307,12 @@ foreach ($dbInfoItems as $infoItem) {
                                 <?php endif; ?>
                             </tr>
                             <?php endforeach; ?>
+                            <tr id="dbTableFilterEmpty" class="d-none">
+                                <td colspan="<?php echo (int) $tableColspan; ?>" class="text-center text-secondary py-4">
+                                    <i class="fa fa-magnifying-glass-minus mb-2" style="font-size: 1.4rem; display: block;"></i>
+                                    没有匹配的表名
+                                </td>
+                            </tr>
                             <?php endif; ?>
                         </tbody>
                     </table>
@@ -319,6 +374,19 @@ foreach ($dbInfoItems as $infoItem) {
         })
         .on('click.dbPage', '#btnBackupData', function () {
             runBackup($(this), urls.backupData, '正在备份数据，请稍后...');
+        })
+        .on('input.dbPage', '#dbTableFilter', function () {
+            var kw = String($(this).val() || '').trim().toLowerCase();
+            var $rows = $('#dbTableBody tr[data-table-name]');
+            var visible = 0;
+            $rows.each(function () {
+                var match = kw === '' || String($(this).attr('data-table-name')).indexOf(kw) !== -1;
+                $(this).toggle(match);
+                if (match) { visible++; }
+            });
+            $('#dbTableFilterEmpty').toggleClass('d-none', visible > 0);
+            var $pill = $('#dbTableBody').closest('.db-card').find('.db-head-left .db-count-pill');
+            $pill.text(kw === '' ? '共 ' + $rows.length + ' 张表' : '匹配 ' + visible + ' / 共 ' + $rows.length + ' 张表');
         })
         .on('click.dbPage', '#btnRefreshTables', function () {
             if (!busy) {

@@ -666,6 +666,7 @@ class UserController extends AdminController
             'pageHelper'   => $pageHelper,
             'total'        => $total,
             'page_title'   => '角色管理',
+            'page_subtitle' => '维护后台角色及其菜单与操作权限',
             'breadcrumbs'  => [
                 ['title' => '控制台', 'url' => Url::action('Index')],
                 ['title' => '用户管理', 'url' => Url::action('User@index')],
@@ -934,6 +935,7 @@ class UserController extends AdminController
             'data'         => $tree,
             'pageHelper'   => $pageHelper,
             'page_title'   => '权限管理',
+            'page_subtitle' => '管理系统权限节点与细粒度操作权限标识',
             'breadcrumbs'  => [
                 ['title' => '控制台', 'url' => Url::action('Index')],
                 ['title' => '用户管理', 'url' => Url::action('User@index')],

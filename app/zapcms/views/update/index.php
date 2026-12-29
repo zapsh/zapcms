@@ -150,6 +150,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 #pluginUpdateModal .modal-footer .btn { border-radius: 999px !important; padding-left: .95rem !important; padding-right: .95rem !important; }
 #updateConfirmModal .modal-footer,
 #pluginUpdateModal .modal-footer { border-top: 0; }
+#updateZip { height: 40px; border-radius: .65rem; font-size: .83rem; background: var(--bs-body-bg); color: var(--bs-body-color); border-color: var(--bs-border-color); padding: 5px 12px; }
+#updateZip::file-selector-button { border-radius: .45rem; border: 0; background: rgba(13,110,253,.1); color: #0d6efd; font-size: .8rem; font-weight: 500; padding: .28rem .8rem; margin-right: .75rem; transition: background-color .15s ease; }
+#updateZip:hover::file-selector-button { background: rgba(13,110,253,.18); }
+#manualUpdateBtn { height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; font-size: .86rem; padding-left: 1.2rem; padding-right: 1.2rem; }
 </style>
 
 <div class="row g-3 mb-3">
@@ -348,9 +352,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
                     <i class="fa-solid fa-circle-info me-1"></i>在线更新不可用时，可从官网下载更新 ZIP 包上传；版本号会自动从包内识别。
                 </p>
                 <form id="manualUpdateForm" enctype="multipart/form-data">
-                    <div class="row g-2 align-items-center">
+                    <div class="row g-2 align-items-start">
                         <div class="col-md-8">
-                            <input class="form-control rounded-pill" type="file" id="updateZip" name="update_zip" accept=".zip" <?php echo $canUpdate ? '' : 'disabled'; ?>>
+                            <input class="form-control" type="file" id="updateZip" name="update_zip" accept=".zip" <?php echo $canUpdate ? '' : 'disabled'; ?>>
                             <div class="form-text" style="color:var(--bs-secondary-color);">支持 .zip 格式；包内需包含 app/bootstrap.php（内含 ZAP_CMS_VERSION）</div>
                         </div>
                         <?php if ($canUpdate): ?>

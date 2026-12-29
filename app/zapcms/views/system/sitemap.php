@@ -43,8 +43,9 @@ $engines = [
 .sm-card .card-title { font-size: .95rem; font-weight: 600; color: var(--bs-emphasis-color); }
 .sm-icon-box { width: 30px; height: 30px; border-radius: .55rem; display: inline-flex; align-items: center; justify-content: center; background: rgba(13,110,253,.1); color: #0d6efd; flex-shrink: 0; }
 .sm-label { font-size: .85rem; font-weight: 500; color: var(--bs-body-color); }
-.sitemap-url-input { border-radius: 999px !important; background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); font-family: var(--bs-font-monospace); font-size: .8rem; padding: .48rem 1rem; min-width: 220px; }
+.sitemap-url-input { width: auto; flex: 1 1 260px; min-width: 0; height: 38px; border-radius: 999px !important; background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); font-family: var(--bs-font-monospace); font-size: .8rem; padding: .4rem 1.1rem; cursor: text; }
 .sitemap-url-input:focus { border-color: #86b7fe; box-shadow: 0 0 0 .2rem rgba(13,110,253,.12); outline: 0; }
+.sitemap-action-btn { display: inline-flex; align-items: center; justify-content: center; height: 38px; padding: 0 1rem !important; font-size: .83rem; white-space: nowrap; flex-shrink: 0; }
 
 .sm-table-wrap { border: 1px solid var(--bs-border-color); border-radius: .75rem; overflow: hidden; }
 .sm-table { margin: 0; }
@@ -82,13 +83,14 @@ $engines = [
                 </p>
                 <label for="sitemapIndexUrl" class="form-label sm-label">Sitemap 索引地址</label>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <input type="text" id="sitemapIndexUrl" class="form-control sitemap-url-input flex-grow-1" readonly
+                    <input type="text" id="sitemapIndexUrl" class="form-control sitemap-url-input" readonly
+                           title="<?php echo htmlspecialchars($sitemapIndexUrl, ENT_QUOTES); ?>（点击选中）"
                            value="<?php echo htmlspecialchars($sitemapIndexUrl, ENT_QUOTES); ?>">
-                    <button type="button" id="btnCopySitemap" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                    <button type="button" id="btnCopySitemap" class="btn btn-primary rounded-pill sitemap-action-btn">
                         <i class="fa-solid fa-copy me-1"></i>复制地址
                     </button>
                     <a href="<?php echo htmlspecialchars($sitemapIndexUrl, ENT_QUOTES); ?>" target="_blank" rel="noopener"
-                       class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                       class="btn btn-outline-primary rounded-pill sitemap-action-btn">
                         <i class="fa-solid fa-arrow-up-right-from-square me-1"></i>查看网站地图
                     </a>
                 </div>
@@ -199,10 +201,7 @@ $engines = [
 (function ($) {
     'use strict';
 
-    function copyText(text) {
-        if (navigator.clipboard && window.isSecureContext) {
-            return navigator.clipboard.writeText(text);
-        }
+    function legacyCopyText(text) {
         return new Promise(function (resolve, reject) {
             var ta = document.createElement('textarea');
             ta.value = text;
@@ -226,6 +225,19 @@ $engines = [
             }
         });
     }
+
+    function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(function () {
+                return legacyCopyText(text);
+            });
+        }
+        return legacyCopyText(text);
+    }
+
+    $('#sitemapIndexUrl').off('click.sitemapSelect').on('click.sitemapSelect', function () {
+        this.select();
+    });
 
     $('#btnCopySitemap').off('click.sitemapCopy').on('click.sitemapCopy', function () {
         var input = document.getElementById('sitemapIndexUrl');

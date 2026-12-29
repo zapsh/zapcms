@@ -49,8 +49,8 @@ $colspan = 6 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
                 <?php endif; ?>
             </form>
             <?php if ($canDelete): ?>
-            <button type="button" id="umBatchDeleteBtn" class="btn btn-outline-danger btn-sm rounded-pill px-3" disabled title="删除选中的用户">
-                <i class="fa fa-trash me-1"></i>批量删除
+            <button type="button" id="umBatchDeleteBtn" class="btn btn-sm um-batch-btn rounded-pill px-3" disabled title="请先勾选需要删除的用户">
+                <i class="fa fa-trash me-1"></i><span class="batch-label">批量删除</span>
             </button>
             <?php endif; ?>
             <?php if ($canEdit): ?>
@@ -110,7 +110,7 @@ $colspan = 6 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
                                 <span class="um-avatar"><?php echo e(mb_substr((string)$user['username'], 0, 1)); ?></span>
                                 <div class="min-width-0">
                                     <div class="fw-semibold um-username"><?php echo e($user['username']); ?></div>
-                                    <div class="um-fullname"><?php echo $fullName !== '' ? e($fullName) : '<span class="um-muted">未填写姓名</span>'; ?></div>
+                                    <div class="um-fullname"><?php echo ($fullName !== '' && $fullName !== (string)$user['username']) ? e($fullName) : '<span class="um-muted">未填写姓名</span>'; ?></div>
                                 </div>
                             </div>
                         </td>
@@ -136,12 +136,12 @@ $colspan = 6 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
                         <td class="text-end">
                             <div class="um-row-actions">
                                 <?php if ($canEdit): ?>
-                                <button type="button" class="um-act-btn um-act-edit um-edit-btn" data-id="<?php echo $uid; ?>" title="编辑用户">
+                                <button type="button" class="um-act-btn um-act-edit um-edit-btn" data-id="<?php echo $uid; ?>" title="编辑用户" aria-label="编辑用户 <?php echo e($user['username']); ?>">
                                     <i class="fa fa-pen-to-square"></i>
                                 </button>
                                 <?php endif; ?>
                                 <?php if ($canDelete && $uid !== 1): ?>
-                                <button type="button" class="um-act-btn um-act-del um-del-btn" data-id="<?php echo $uid; ?>" title="删除用户">
+                                <button type="button" class="um-act-btn um-act-del um-del-btn" data-id="<?php echo $uid; ?>" title="删除用户" aria-label="删除用户 <?php echo e($user['username']); ?>">
                                     <i class="fa fa-trash"></i>
                                 </button>
                                 <?php endif; ?>
@@ -203,10 +203,14 @@ $colspan = 6 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
 .um-status-pill.is-on .um-status-dot { background: #198754; }
 .um-status-pill.is-off { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
 .um-status-pill.is-off .um-status-dot { background: var(--bs-secondary-color); }
-.um-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: .35rem; }
-.um-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .45rem; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; transition: all .15s ease; }
-.um-act-edit:hover { color: #0d6efd; border-color: rgba(13,110,253,.35); background: rgba(13,110,253,.07); }
-.um-act-del:hover { color: #dc3545; border-color: rgba(220,53,69,.35); background: rgba(220,53,69,.07); }
+.um-batch-btn { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); color: var(--bs-secondary-color); font-size: .8rem; font-weight: 500; }
+.um-batch-btn:disabled, .um-batch-btn.disabled { background: var(--bs-tertiary-bg) !important; border-color: var(--bs-border-color) !important; color: var(--bs-secondary-color) !important; opacity: .8; }
+.um-batch-btn.has-selected { background: rgba(220,53,69,.1); border-color: rgba(220,53,69,.35); color: #dc3545; }
+.um-batch-btn.has-selected:hover { background: #dc3545 !important; border-color: #dc3545 !important; color: #fff !important; }
+.um-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: .2rem; }
+.um-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .5rem; border: 0; background: transparent; color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .84rem; transition: all .15s ease; }
+.um-act-edit:hover { color: #0d6efd; background: rgba(13,110,253,.09); }
+.um-act-del:hover { color: #dc3545; background: rgba(220,53,69,.09); }
 .um-card-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .7rem 1.15rem; border-top: 1px solid var(--bs-border-color); }
 .um-pagination .pagination .page-item .page-link, .um-pagination .page-item .page-link { border-radius: 999px; border: 0; margin: 0 .15rem; color: var(--bs-body-color); background: transparent; font-size: .82rem; }
 .um-pagination .page-item .page-link:hover { background: var(--bs-tertiary-bg); color: #0d6efd; }
@@ -243,7 +247,10 @@ $colspan = 6 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
         var $all = $('#userCheckAll');
         $all.prop('checked', $items.length > 0 && count === $items.length);
         $all.prop('indeterminate', count > 0 && count < $items.length);
-        $('#umBatchDeleteBtn').prop('disabled', count === 0);
+        $('#umBatchDeleteBtn').prop('disabled', count === 0)
+            .toggleClass('has-selected', count > 0)
+            .attr('title', count > 0 ? '删除选中的 ' + count + ' 个用户' : '请先勾选需要删除的用户');
+        $('#umBatchDeleteBtn .batch-label').text(count > 0 ? '删除所选 (' + count + ')' : '批量删除');
         $('#umSelectedCount').text(count);
     }
 

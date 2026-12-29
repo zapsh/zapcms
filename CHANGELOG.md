@@ -130,6 +130,14 @@
   - 选中规则增强：支持「根据链接生成」一键推导项目惯例规则（如 `Node@types` → `(node/types[/.]?.*)`）；内置实时规则测试器（自动按链接推导测试对象、小写化 `controller/method`、支持填入 `controller/edit` 或带 `/z-admin` 前缀的 URL 路径、「当前页」按钮取浏览器真实页面路径而非 AJAX 表单路径，即时显示 `✓ 匹配` / `不匹配` / `正则语法错误`）；规则以 `/` 或 `http` 开头时提示 URL 匹配与 RBAC 正则匹配差异；客户端保存前 JS 正则预检 + 服务端按 `RBAC::guard()` 一致的 `#^规则$#i` 包装做 PCRE 语法校验（拦截含未转义 `#` 分隔符等 JS 能过但 PHP 失败的规则），同时补齐弹窗图标长度上限校验
   - 翻译 Key 实时反馈：直接读取合并后的 `Language::getPaths()` 下 `en/menu.php` 词典，输入即显示「英文环境显示：xxx」绿色译文或「未找到键 menu.xxx，将回退显示…」琥珀警告，修正语言文件路径说明为 `app/zapcms/languages/en/menu.php`；补齐 `en/menu.php` 缺失的 `content_tags => Tags` 词条
   - 数据安全与快捷键：未保存表单通过官方 `hide.bs.modal` 钩子拦截关闭（覆盖取消、`×`、程序化 hide），弹出 Swal「继续编辑 / 放弃修改」确认且不破坏弹窗状态；弹窗内 `Ctrl+S`（或 `⌘S`）直接触发保存且避免与图标库弹窗、Swal 冲突，弹窗隐藏后完整解绑事件使页面级 `Ctrl+S` 恢复行内保存逻辑；表单新增 `show_position_submitted` 标记，使「显示位置」两个复选框全不勾选时能如实保存为空字符串（未带标记的局部接口调用仍保留原值）
+- 「设置」分组其余子页面统一体验优化与侧边栏图标修复：
+  - 侧边栏图标修复与语义化：`top_navs.php` 的 `$iconOf` 前缀判断修正（原 `!strpos()` 在位置 0 时误判，导致 `fa-solid` 被拼成 `fa fa-solid`、`far` 被拼成 `fa far` 使线性图标字重变成 900），兼容 `fa-solid`/`far`/`fa-solid`/`fa-xxx`/裸图标名；控制面板图标改为 `fa-solid fa-gauge-high`；种子 `CreateBaseData.php` 中 6 个右箭头占位或重复立方体图标改为语义图标（基础设置 `fa-sliders`、系统菜单设置 `fa-list-ul`、主题 `fa-paintbrush`、用户管理 `fa-users`、Slug 设置 `fa-at`、内容 `fa-newspaper`）；新增迁移 `2026_12_29_000012_fix_menu_icons.php`（仅替换仍为旧占位值的图标，不覆盖自定义图标，`down()` 精确回退，需执行 `php console zapcms:Migrate` 生效）
+  - 基础设置（`system/settings.php`）：修复 `#zapForm .form-control` 高优先级圆角覆盖 `.input-group` 拼接圆角导致的组内缝隙问题；Logo 与 Favicon 预览区统一为 72px 等高容器，两个输入组基线完全对齐且等高 36px，增加前置图标、清晰边框和无缝拼接按钮样式
+  - 数据库管理（`system/database.php`）：修复 `.db-card-head` 因 `.card-header::before/::after` 清浮伪元素参与 flex 布局导致右侧 `SQLITE` 徽标居中偏移的问题；数据库路径与备份路径显示相对项目根目录的路径（完整路径置于 `title`），避免 `word-break: break-all` 截断目录名；SQLite 下补充每张表精确行数统计，并在环境支持 `dbstat` 时展示数据大小（不支持时不渲染空占位的大小列）；表头新增实时表名筛选（含匹配计数提示与无匹配空态）
+  - 日志查看（`system/logs.php`）：修复 `.lg-card-head` 右侧 `admin_logs` 徽标居中偏移；筛选下拉与搜索胶囊统一为 32px 等高，搜索按钮改为实心品牌蓝胶囊段（修复 `.input-group-sm > .btn` 覆盖内边距的问题），组内 focus-within 光晕；请求 URL 改用块级省略容器确保省略号正常显示；详情展开按钮改为圆形幽灵按钮，展开时旋转高亮并同步 `aria-expanded`
+  - 用户 / 角色 / 权限（`user/index.php`、`user/roles.php`、`user/permissions.php`）：三个页面批量删除按钮统一为「未勾选中性灰禁用、勾选后浅红底高亮并显示 `删除所选 (N)`」；行操作按钮统一为无边框幽灵图标按钮并补充 `aria-label`；用户列表在姓名与用户名相同时显示「未填写姓名」避免重复；角色管理、权限管理补充与列表页一致的页头副标题
+  - 其余子页面微调：Sitemap 索引地址输入框与「复制地址」「查看网站地图」按钮同行等高（38px），输入框点击自动全选，复制失败时回退 `execCommand('copy')`；多语言可用语言标签选中态增加语言代码蓝色实心徽标、文字高亮与已勾选数量提示，自定义语言代码输入组右侧圆角修正并增加 BCP-47 格式/重复代码实时校验提示；Slug 设置输入控件统一标准尺寸、生成方式示例改为代码徽标；缓存管理修复 `.cc-card-head` 右侧徽标居中偏移；系统更新手动上传 ZIP 文件框美化 `::file-selector-button` 并与「上传并更新」按钮等高顶对齐
+  - 代码编辑器（`DevelopmentController.php`）：目录树接口 `getDir` 过滤已被安全策略禁止访问的目录与文件（`.git`、`vendor`、`config`、`var`、`.env` 等）以及体量庞大的 `node_modules`，避免目录树出现点击即报错的节点；`node_modules` 同步加入路径禁止访问列表
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
 

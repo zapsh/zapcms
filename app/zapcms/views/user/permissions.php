@@ -34,8 +34,8 @@ $colspan = 5 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php if ($canDelete): ?>
-            <button type="button" id="permBatchDeleteBtn" class="btn btn-outline-danger btn-sm rounded-pill px-3" disabled title="删除选中的权限">
-                <i class="fa fa-trash me-1"></i>批量删除
+            <button type="button" id="permBatchDeleteBtn" class="btn btn-sm pm-batch-btn rounded-pill px-3" disabled title="请先勾选需要删除的权限">
+                <i class="fa fa-trash me-1"></i><span class="batch-label">批量删除</span>
             </button>
             <?php endif; ?>
             <?php if ($canEdit): ?>
@@ -131,17 +131,17 @@ $colspan = 5 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
                             <div class="pm-row-actions">
                                 <?php if ($canEdit): ?>
                                 <button type="button" class="pm-act-btn pm-act-edit perm-edit-btn"
-                                        data-id="<?php echo (int)$item['perm_id']; ?>" data-pid="<?php echo (int)$item['pid']; ?>" title="编辑权限">
+                                        data-id="<?php echo (int)$item['perm_id']; ?>" data-pid="<?php echo (int)$item['pid']; ?>" title="编辑权限" aria-label="编辑权限 <?php echo e($item['title']); ?>">
                                     <i class="fa fa-pen-to-square"></i>
                                 </button>
                                 <button type="button" class="pm-act-btn pm-act-child perm-add-child-btn"
-                                        data-pid="<?php echo (int)$item['perm_id']; ?>" title="添加子权限">
+                                        data-pid="<?php echo (int)$item['perm_id']; ?>" title="添加子权限" aria-label="为 <?php echo e($item['title']); ?> 添加子权限">
                                     <i class="fa fa-plus"></i>
                                 </button>
                                 <?php endif; ?>
                                 <?php if ($canDelete): ?>
                                 <button type="button" class="pm-act-btn pm-act-del perm-del-btn"
-                                        data-id="<?php echo (int)$item['perm_id']; ?>" title="删除权限">
+                                        data-id="<?php echo (int)$item['perm_id']; ?>" title="删除权限" aria-label="删除权限 <?php echo e($item['title']); ?>">
                                     <i class="fa fa-trash"></i>
                                 </button>
                                 <?php endif; ?>
@@ -197,10 +197,14 @@ $colspan = 5 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
 .pm-key-code { display: inline-block; padding: .2rem .52rem; border-radius: .4rem; background: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); font-size: .75rem; font-family: var(--bs-font-monospace); }
 .pm-extra-pill { display: inline-block; padding: .14rem .48rem; border-radius: 999px; background: rgba(13,110,253,.08); color: #0d6efd; font-size: .72rem; font-family: var(--bs-font-monospace); }
 .pm-extra-more { font-size: .72rem; color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); border-radius: 999px; padding: .14rem .42rem; }
-.pm-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: .3rem; }
-.pm-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .45rem; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; transition: all .15s ease; }
-.pm-act-edit:hover, .pm-act-child:hover { color: #0d6efd; border-color: rgba(13,110,253,.35); background: rgba(13,110,253,.07); }
-.pm-act-del:hover { color: #dc3545; border-color: rgba(220,53,69,.35); background: rgba(220,53,69,.07); }
+.pm-batch-btn { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); color: var(--bs-secondary-color); font-size: .8rem; font-weight: 500; }
+.pm-batch-btn:disabled, .pm-batch-btn.disabled { background: var(--bs-tertiary-bg) !important; border-color: var(--bs-border-color) !important; color: var(--bs-secondary-color) !important; opacity: .8; }
+.pm-batch-btn.has-selected { background: rgba(220,53,69,.1); border-color: rgba(220,53,69,.35); color: #dc3545; }
+.pm-batch-btn.has-selected:hover { background: #dc3545 !important; border-color: #dc3545 !important; color: #fff !important; }
+.pm-row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: .15rem; }
+.pm-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .5rem; border: 0; background: transparent; color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; transition: all .15s ease; }
+.pm-act-edit:hover, .pm-act-child:hover { color: #0d6efd; background: rgba(13,110,253,.09); }
+.pm-act-del:hover { color: #dc3545; background: rgba(220,53,69,.09); }
 .pm-card-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .7rem 1.15rem; border-top: 1px solid var(--bs-border-color); }
 .pm-pagination .page-item .page-link { border-radius: 999px; border: 0; margin: 0 .15rem; color: var(--bs-body-color); background: transparent; font-size: .82rem; }
 .pm-pagination .page-item .page-link:hover { background: var(--bs-tertiary-bg); color: #0d6efd; }
@@ -231,7 +235,10 @@ $colspan = 5 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
         var $all = $('#permCheckAll');
         $all.prop('checked', $items.length > 0 && count === $items.length);
         $all.prop('indeterminate', count > 0 && count < $items.length);
-        $('#permBatchDeleteBtn').prop('disabled', count === 0);
+        $('#permBatchDeleteBtn').prop('disabled', count === 0)
+            .toggleClass('has-selected', count > 0)
+            .attr('title', count > 0 ? '删除选中的 ' + count + ' 项权限' : '请先勾选需要删除的权限');
+        $('#permBatchDeleteBtn .batch-label').text(count > 0 ? '删除所选 (' + count + ')' : '批量删除');
         $('#permSelectedCount').text(count);
     }
 

@@ -30,6 +30,7 @@ $levels      = ['EMERGENCY', 'ALERT', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 
     display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
     padding: .9rem 1.15rem; background: transparent !important; border-bottom: 1px solid var(--bs-border-color);
 }
+.lg-card-head::before, .lg-card-head::after { content: none !important; display: none !important; }
 .lg-head-left { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: .95rem; color: var(--bs-emphasis-color); }
 .lg-icon-box {
     width: 32px; height: 32px; border-radius: .55rem; flex-shrink: 0;
@@ -50,19 +51,31 @@ $levels      = ['EMERGENCY', 'ALERT', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 
 .lg-tab.active { background: rgba(13, 110, 253, .11); color: #0d6efd; }
 
 .lg-select {
-    width: auto !important; min-width: 130px; border-radius: 999px; font-size: .82rem;
-    background-color: var(--bs-body-bg); border-color: var(--bs-border-color);
+    width: auto !important; min-width: 124px; height: 32px; border-radius: 999px !important; font-size: .82rem;
+    background-color: var(--bs-body-bg); border-color: var(--bs-border-color); padding-top: .2rem; padding-bottom: .2rem;
 }
 #logFile.lg-select { min-width: 240px; max-width: 380px; }
-.lg-search-group { width: 300px; max-width: 100%; }
-.lg-search-group .form-control { border-color: var(--bs-border-color); background: var(--bs-body-bg); font-size: .82rem; }
-.lg-search-group .input-group-text { border-color: var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
-.lg-search-group .form-control { border-left: 0; }
-.lg-search-btn {
-    border-radius: 0 999px 999px 0 !important; background: rgba(13, 110, 253, .09); color: #0d6efd;
-    border-color: var(--bs-border-color); font-weight: 500; font-size: .82rem; padding-left: 1rem; padding-right: 1rem;
+.lg-search-group { width: 320px; max-width: 100%; }
+#logCard .lg-search-group .input-group-text,
+#logCard .lg-search-group .form-control {
+    height: 32px; border-color: var(--bs-border-color); background: var(--bs-body-bg); font-size: .82rem;
 }
-.lg-search-btn:hover { background: rgba(13, 110, 253, .16); color: #0d6efd; }
+#logCard .lg-search-group .input-group-text {
+    border-top-left-radius: 999px; border-bottom-left-radius: 999px; border-right: 0;
+    padding-left: .8rem; padding-right: .3rem; color: var(--bs-secondary-color);
+}
+#logCard .lg-search-group .form-control {
+    border-left: 0; border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
+    border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; padding-left: .2rem;
+}
+#logCard .lg-search-group .form-control:focus { border-color: var(--bs-border-color); box-shadow: none; }
+#logCard .lg-search-group:focus-within { border-radius: 999px; box-shadow: 0 0 0 .2rem rgba(13, 110, 253, .1); }
+#logCard .lg-search-group .lg-search-btn {
+    height: 32px; border-radius: 0 999px 999px 0 !important; background: #0d6efd; color: #fff;
+    border: 1px solid #0d6efd; font-weight: 500; font-size: .8rem; padding: 0 .95rem !important; line-height: 1;
+}
+#logCard .lg-search-group .lg-search-btn:hover,
+#logCard .lg-search-group .lg-search-btn:focus { background: #0b5ed7; border-color: #0b5ed7; color: #fff; }
 
 .lg-pill {
     display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .72rem; line-height: 1.4;
@@ -108,7 +121,13 @@ $levels      = ['EMERGENCY', 'ALERT', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 
 }
 .log-audit-table .log-nowrap { white-space: nowrap; color: var(--bs-secondary-color); }
 .log-audit-table .log-event { min-width: 220px; max-width: 420px; word-break: break-word; color: var(--bs-body-color); }
-.log-audit-table .log-url { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); }
+.log-url-cell { max-width: 200px; }
+.log-audit-table .log-url { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bs-secondary-color); font-family: var(--bs-font-monospace); font-size: .74rem; }
+.log-detail-btn { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; transition: background-color .15s ease, color .15s ease; }
+.log-detail-btn:hover { background: rgba(13, 110, 253, .1); color: #0d6efd; }
+.log-detail-btn.is-open { background: rgba(13, 110, 253, .12); color: #0d6efd; }
+.log-detail-btn i { font-size: .72rem; transition: transform .18s ease; }
+.log-detail-btn.is-open i { transform: rotate(180deg); }
 .log-audit-detail > td { background: var(--bs-tertiary-bg); }
 .log-audit-detail dt { color: var(--bs-secondary-color); font-weight: 500; }
 .log-audit-detail dd { word-break: break-all; margin-bottom: .35rem; color: var(--bs-body-color); }
@@ -371,10 +390,10 @@ $levels      = ['EMERGENCY', 'ALERT', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 
                 + (item.uid ? ' <span class="text-secondary">#' + logEscape(item.uid) + '</span>' : '') + '</td>'
                 + '<td class="log-event">' + logEscape(event) + '</td>'
                 + '<td class="log-nowrap">' + logEscape(item.ipaddress || '-') + '</td>'
-                + '<td class="log-url" title="' + logEscape(item.request_url || '') + '">'
-                + logEscape(item.request_url || '-') + '</td>'
-                + '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0"'
-                + ' data-log-detail="' + detailId + '" title="展开详情">'
+                + '<td class="log-url-cell"><span class="log-url" title="' + logEscape(item.request_url || '') + '">'
+                + logEscape(item.request_url || '-') + '</span></td>'
+                + '<td class="text-end"><button type="button" class="log-detail-btn"'
+                + ' data-log-detail="' + detailId + '" title="展开详情" aria-label="展开详情" aria-expanded="false">'
                 + '<i class="fa fa-chevron-down"></i></button></td>'
                 + '</tr>';
 
@@ -416,7 +435,9 @@ $levels      = ['EMERGENCY', 'ALERT', 'CRITICAL', 'ERROR', 'WARNING', 'NOTICE', 
             if (target) {
                 var collapsed = target.classList.toggle('d-none');
                 $btn.attr('title', collapsed ? '展开详情' : '收起详情')
-                    .find('i').toggleClass('fa-chevron-down', collapsed).toggleClass('fa-chevron-up', !collapsed);
+                    .attr('aria-label', collapsed ? '展开详情' : '收起详情')
+                    .attr('aria-expanded', collapsed ? 'false' : 'true')
+                    .toggleClass('is-open', !collapsed);
             }
         })
         .on('click.lgPage', '#logPrev', function () {

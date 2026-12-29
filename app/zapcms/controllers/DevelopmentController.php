@@ -49,11 +49,18 @@ class DevelopmentController extends AdminController
         $data = [];
         $fsIter = new FilesystemIterator($realPath,FilesystemIterator::KEY_AS_PATHNAME|FilesystemIterator::CURRENT_AS_FILEINFO|FilesystemIterator::SKIP_DOTS);
         while($fsIter->valid()){
+            $entryName = $fsIter->getFilename();
+            $entryPath = $path !== '/' ? "{$path}/{$entryName}" : '/' . $entryName;
+            // 不展示受保护目录/敏感入口与体量庞大的依赖目录，避免目录树出现点击即报错的节点
+            if ($entryName === 'node_modules' || $this->resolvePath($entryPath, true) === null) {
+                $fsIter->next();
+                continue;
+            }
             $data[] = [
-                'filename'=>$fsIter->getFilename(),
+                'filename'=>$entryName,
                 'type'=>$fsIter->getType(),
                 'ext'=>$fsIter->getExtension(),
-                'path'=> $path !== '/'  ? "{$path}/{$fsIter->getFilename()}" : '/'  . $fsIter->getFilename() ,
+                'path'=> $entryPath,
                 'perms'=> substr(sprintf('%o', $fsIter->getPerms()), -4),
                 'icon'=> ($fsIter->getType() === 'dir') ? 'fa fa-folder' : $this->getFileIcon($fsIter->getExtension())
             ];
@@ -371,7 +378,7 @@ class DevelopmentController extends AdminController
 
         // 受保护目录与敏感入口：禁止读取/修改密钥配置、依赖、版本库与运行时数据
         $probe = '/' . $rel . '/';
-        foreach (['/vendor/', '/.git/', '/config/', '/var/'] as $blocked) {
+        foreach (['/vendor/', '/node_modules/', '/.git/', '/config/', '/var/'] as $blocked) {
             if (str_contains($probe, $blocked)) {
                 return null;
             }

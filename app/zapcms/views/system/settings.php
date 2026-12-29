@@ -100,8 +100,8 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
 .blp-empty { font-size: .74rem; }
 .blp-tag { position: absolute; top: 4px; right: 7px; font-size: .64rem; opacity: .55; }
 .blp-stage-dark .blp-tag { color: #cbd5e1; }
-.brand-favicon-preview { margin-bottom: .6rem; border: 1px solid var(--bs-border-color); border-radius: .6rem; overflow: hidden; background: var(--bs-tertiary-bg); }
-.bfp-browser-bar { padding: 8px 10px 0; background: rgba(15,23,42,.06); }
+.brand-favicon-preview { height: 72px; box-sizing: border-box; margin-bottom: .6rem; border: 1px solid var(--bs-border-color); border-radius: .6rem; overflow: hidden; background: var(--bs-tertiary-bg); display: flex; flex-direction: column; justify-content: center; }
+.bfp-browser-bar { padding: 8px 12px; width: 100%; box-sizing: border-box; }
 .bfp-tab { display: inline-flex; align-items: center; gap: .45rem; max-width: 240px; padding: 5px 11px; border-radius: 8px 8px 0 0; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-bottom: 0; font-size: .76rem; color: var(--bs-body-color); box-shadow: 0 -1px 4px rgba(15,23,42,.04); }
 .bfp-tab img { width: 16px; height: 16px; object-fit: contain; display: none; flex-shrink: 0; }
 .bfp-tab.has-img img { display: block; }
@@ -110,6 +110,21 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
 .bfp-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bfp-tab-close { margin-left: 4px; color: var(--bs-secondary-color); font-size: .85rem; line-height: 1; }
 .brand-logo-preview, .brand-favicon-preview { max-width: 100%; }
+#zapForm .input-group > .form-control:not(:last-child), #zapForm .input-group > .form-select:not(:last-child) { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+#zapForm .input-group > .form-control:not(:first-child), #zapForm .input-group > .form-select:not(:first-child) { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+#zapForm .input-group > .input-group-text:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+#zapForm .input-group > .input-group-text:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+#zapForm .input-group > .btn:not(:last-child) { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+#zapForm .input-group > .btn:not(:first-child) { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+#zapForm .secret-input-group .btn-secret-eye:last-child { border-top-right-radius: .5rem !important; border-bottom-right-radius: .5rem !important; }
+
+.brand-input-group .form-control { min-height: 36px; font-size: .83rem; border-color: var(--bs-border-color); }
+.brand-input-group .input-group-text { min-height: 36px; padding: 0 .65rem; font-size: .82rem; background: var(--bs-tertiary-bg); }
+#zapForm .brand-input-group > .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; font-size: .8rem; white-space: nowrap; padding: .35rem .8rem; border-color: var(--bs-border-color); }
+#zapForm .brand-input-group > .btn.btn-outline-primary { background: rgba(13,110,253,.06); color: #0d6efd; border-color: rgba(13,110,253,.32); border-left-width: 0; }
+#zapForm .brand-input-group > .btn.btn-outline-primary:hover { background: #0d6efd; border-color: #0d6efd; color: #fff; }
+#zapForm .brand-input-group > .btn:last-child { padding-left: .65rem; padding-right: .65rem; }
+[data-bs-theme="dark"] .brand-input-group > .btn.btn-outline-primary { color: #6ea8fe; }
 
 @media (max-width: 991.98px) {
     .settings-tabs { flex-wrap: nowrap !important; overflow-x: auto; padding-bottom: .2rem; scrollbar-width: none; }
@@ -239,9 +254,10 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
                                             <span class="blp-empty">当前使用主题默认 Logo</span>
                                         </div>
                                     </div>
-                                    <div class="input-group input-group-sm">
+                                    <div class="input-group brand-input-group">
+                                        <span class="input-group-text"><i class="fa-regular fa-image"></i></span>
                                         <input type="text" class="form-control" id="website.logo" name="options[website.logo]"
-                                               maxlength="500" placeholder="留空使用主题默认 Logo，也可从媒体库选择或粘贴图片地址"
+                                               maxlength="500" placeholder="留空使用默认 Logo，可输入路径或选择图片"
                                                value="<?php echo htmlspecialchars(trim((string)($options['website.logo'] ?? '')), ENT_QUOTES); ?>" />
                                         <button type="button" class="btn btn-outline-primary js-brand-btn" data-zap-toggle="image"
                                                 data-zap-target="[id='website.logo']" data-zap-size="original"
@@ -267,9 +283,10 @@ details.form-section > .details-body { padding: 0 1.15rem 1.05rem; }
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="input-group input-group-sm">
+                                    <div class="input-group brand-input-group">
+                                        <span class="input-group-text"><i class="fa-solid fa-globe"></i></span>
                                         <input type="text" class="form-control" id="website.favicon" name="options[website.favicon]"
-                                               maxlength="500" placeholder="留空不自定义，可填写 .ico / .png 路径"
+                                               maxlength="500" placeholder="留空使用默认图标，可填 .ico / .png"
                                                value="<?php echo htmlspecialchars(trim((string)($options['website.favicon'] ?? '')), ENT_QUOTES); ?>" />
                                         <button type="button" class="btn btn-outline-primary js-brand-btn" data-zap-toggle="image"
                                                 data-zap-target="[id='website.favicon']" data-zap-size="original"

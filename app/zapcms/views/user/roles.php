@@ -34,8 +34,8 @@ $colspan = 4 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
         </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <?php if ($canDelete): ?>
-            <button type="button" id="roleBatchDeleteBtn" class="btn btn-outline-danger btn-sm rounded-pill px-3" disabled title="删除选中的角色">
-                <i class="fa fa-trash me-1"></i>批量删除
+            <button type="button" id="roleBatchDeleteBtn" class="btn btn-sm rm-batch-btn rounded-pill px-3" disabled title="请先勾选需要删除的角色">
+                <i class="fa fa-trash me-1"></i><span class="batch-label">批量删除</span>
             </button>
             <?php endif; ?>
             <?php if ($canEdit): ?>
@@ -107,7 +107,7 @@ $colspan = 4 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
                         <?php if ($hasActions): ?>
                         <td class="text-end">
                             <?php if ($canEdit): ?>
-                            <button type="button" class="rm-act-btn role-edit-btn" data-id="<?php echo $rid; ?>" title="编辑角色与权限">
+                            <button type="button" class="rm-act-btn role-edit-btn" data-id="<?php echo $rid; ?>" title="编辑角色与权限" aria-label="编辑角色 <?php echo e($item['name']); ?>">
                                 <i class="fa fa-pen-to-square"></i>
                             </button>
                             <?php endif; ?>
@@ -165,8 +165,12 @@ $colspan = 4 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
 .rm-status-pill.is-on .rm-status-dot { background: #198754; }
 .rm-status-pill.is-off { background: var(--bs-tertiary-bg); color: var(--bs-secondary-color); }
 .rm-status-pill.is-off .rm-status-dot { background: var(--bs-secondary-color); }
-.rm-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .45rem; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .82rem; transition: all .15s ease; }
-.rm-act-btn:hover { color: #0d6efd; border-color: rgba(13,110,253,.35); background: rgba(13,110,253,.07); }
+.rm-batch-btn { background: var(--bs-tertiary-bg); border-color: var(--bs-border-color); color: var(--bs-secondary-color); font-size: .8rem; font-weight: 500; }
+.rm-batch-btn:disabled, .rm-batch-btn.disabled { background: var(--bs-tertiary-bg) !important; border-color: var(--bs-border-color) !important; color: var(--bs-secondary-color) !important; opacity: .8; }
+.rm-batch-btn.has-selected { background: rgba(220,53,69,.1); border-color: rgba(220,53,69,.35); color: #dc3545; }
+.rm-batch-btn.has-selected:hover { background: #dc3545 !important; border-color: #dc3545 !important; color: #fff !important; }
+.rm-act-btn { width: 30px; height: 30px; padding: 0; border-radius: .5rem; border: 0; background: transparent; color: var(--bs-secondary-color); display: inline-flex; align-items: center; justify-content: center; font-size: .84rem; transition: all .15s ease; }
+.rm-act-btn:hover { color: #0d6efd; background: rgba(13,110,253,.09); }
 .rm-card-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .7rem 1.15rem; border-top: 1px solid var(--bs-border-color); }
 .rm-pagination .page-item .page-link { border-radius: 999px; border: 0; margin: 0 .15rem; color: var(--bs-body-color); background: transparent; font-size: .82rem; }
 .rm-pagination .page-item .page-link:hover { background: var(--bs-tertiary-bg); color: #0d6efd; }
@@ -197,7 +201,10 @@ $colspan = 4 + ($canDelete ? 1 : 0) + ($hasActions ? 1 : 0);
         var $all = $('#roleCheckAll');
         $all.prop('checked', $items.length > 0 && count === $items.length);
         $all.prop('indeterminate', count > 0 && count < $items.length);
-        $('#roleBatchDeleteBtn').prop('disabled', count === 0);
+        $('#roleBatchDeleteBtn').prop('disabled', count === 0)
+            .toggleClass('has-selected', count > 0)
+            .attr('title', count > 0 ? '删除选中的 ' + count + ' 个角色' : '请先勾选需要删除的角色');
+        $('#roleBatchDeleteBtn .batch-label').text(count > 0 ? '删除所选 (' + count + ')' : '批量删除');
         $('#roleSelectedCount').text(count);
     }
 
