@@ -1,0 +1,20 @@
+{# 横向左图右文列表项（list_image / mixed 模式） #}
+<div class="z-row-card">
+    <a href="{{ item.url|default(node_url(item)) }}" class="z-row-media" aria-label="{{ item.title }}">
+        {% if (item.coverSrc ?? '') != '' %}
+            <img src="{{ item.coverSrc }}" alt="{{ item.title }}" loading="lazy">
+        {% else %}
+            <span class="z-thumb-empty"><i class="fa fa-picture-o"></i></span>
+        {% endif %}
+    </a>
+    <div class="z-row-body">
+        <div class="z-row-meta">
+            {% if (item.is_top ?? 0) > 0 %}<span class="z-top-inline">{{ __t('front.is_top', '置顶') }}</span>{% endif %}
+            <span><i class="fa fa-calendar-o"></i> {{ item.pub_time|date('Y-m-d') }}</span>
+            {% if (item.hits ?? 0) > 0 %}<span><i class="fa fa-eye"></i> {{ item.hits }}</span>{% endif %}
+        </div>
+        <h2 class="z-row-title"><a href="{{ item.url|default(node_url(item)) }}" title="{{ item.title }}">{{ item.title }}</a></h2>
+        {% if (item.summary ?? '') != '' %}<p class="z-row-excerpt">{{ item.summary }}</p>{% endif %}
+        <a href="{{ item.url|default(node_url(item)) }}" class="z-row-more">{{ __t('front.read_more', '阅读全文') }} <i class="fa fa-angle-right"></i></a>
+    </div>
+</div>

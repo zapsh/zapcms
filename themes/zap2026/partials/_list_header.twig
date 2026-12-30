@@ -1,0 +1,13 @@
+{# 列表页头部：H1 标题 + 可选副标题 + 右侧内容总数徽标 #}
+<div class="z-list-head">
+    <div class="z-list-head-main">
+        <span class="z-list-accent" aria-hidden="true"></span>
+        <h1 class="z-list-title">{{ title }}</h1>
+        {% if (sub ?? '')|trim != '' %}
+            <p class="z-list-sub">{{ sub }}</p>
+        {% endif %}
+    </div>
+    {% if total is defined and total is not null %}
+        <div class="z-list-total" title="{{ total }}"><strong>{{ total }}</strong><span>{{ unit|default(__t('front.content_unit', '条内容')) }}</span></div>
+    {% endif %}
+</div>

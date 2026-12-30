@@ -1,24 +1,34 @@
 {% extends 'layout/default.twig' %}
 
 {% block content %}
+{% set catNode = pageState.node ?? {} %}
+{% set total = page is not null ? page.total() : nodes|default([])|length %}
 {{ include('partials/_breadcrumb.twig') }}
-<div class="container">
-    <div class="row">
-        {{ include('partials/_sidebar.twig') }}
-        <div class="col-sm-9">
-            <div class="content-wrap faq-page">
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            {{ include('partials/_list_header.twig', { title: catNode.title|default(__t('front.faq_title', '常见问题')), sub: catNode.description|default('')|striptags|trim, total: total }) }}
+
+            <div class="z-panel faq-page z-faq-panel">
                 <div class="faq-toolbar">
                     <div class="faq-search-wrap">
                         <i class="fa fa-search faq-search-icon"></i>
                         <input type="text" id="faq_search" class="faq-search-input" placeholder="{{ __t('front.faq_search', '搜索常见问题…') }}" autocomplete="off">
+                        <button type="button" id="faq_clear" class="faq-search-clear z-faq-clear" title="{{ __t('front.search_clear', '清除搜索词') }}" aria-label="{{ __t('front.search_clear', '清除搜索词') }}" style="display:none;">&times;</button>
                     </div>
                     <button type="button" class="faq-toggle-all" id="faq_toggle_all">{{ __t('front.faq_expand', '全部展开') }}</button>
                 </div>
                 <div class="faq-list" id="faq_list">
                     {% if nodes is empty %}
-                        <div class="faq-no-result">
-                            <i class="fa fa-inbox"></i>
-                            {{ __t('front.faq_empty', '暂无常见问题') }}
+                        <div class="z-empty faq-empty-state">
+                            <div class="z-empty-icon"><i class="fa fa-comments-o"></i></div>
+                            <p class="z-empty-title">{{ __t('front.faq_empty', '暂无常见问题') }}</p>
                         </div>
                     {% else %}
                         {% for node in nodes %}
@@ -40,11 +50,12 @@
                     {% endif %}
                     <div class="faq-no-result" id="faq_no_result" style="display:none;">
                         <i class="fa fa-search"></i>
-                        {{ __t('front.faq_no_result', '没有找到相关问题') }}
+                        <p class="z-no-result-text">{{ __t('front.faq_no_result', '没有找到相关问题') }}</p>
+                        <button type="button" class="z-btn-outline" id="faq_reset_btn">{{ __t('front.faq_reset', '清空筛选') }}</button>
                     </div>
                 </div>
-                {{ include('partials/_pagination.twig', { page: page ?? null }) }}
             </div>
+            {{ include('partials/_pagination.twig', { page: page ?? null }) }}
         </div>
     </div>
 </div>
@@ -55,84 +66,97 @@
     if (!list) return;
 
     function items() {
-        return list.querySelectorAll('.faq-item');
+        return Array.prototype.slice.call(list.querySelectorAll('.faq-item'));
     }
+
+    function visibleItems() {
+        return items().filter(function (item) {
+            return item.style.display !== 'none';
+        });
+    }
+
+    var input = document.getElementById('faq_search');
+    var clearBtn = document.getElementById('faq_clear');
+    var emptyTip = document.getElementById('faq_no_result');
+    var toggleAll = document.getElementById('faq_toggle_all');
+    var resetBtn = document.getElementById('faq_reset_btn');
+    var hasItems = items().length > 0;
+    var LANG = window.LANG || {};
 
     function setOpen(item, open) {
         item.classList.toggle('open', open);
         var q = item.querySelector('.faq-question');
-        if (q) {
-            q.setAttribute('aria-expanded', open ? 'true' : 'false');
-        }
+        if (q) q.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    // 点击问题展开 / 收起
+    function syncToggleAll() {
+        if (!toggleAll) return;
+        var vis = visibleItems();
+        var allOpen = vis.length > 0 && vis.every(function (it) { return it.classList.contains('open'); });
+        toggleAll.textContent = allOpen
+            ? (LANG.faq_collapse || '全部收起')
+            : (LANG.faq_expand || '全部展开');
+        toggleAll.disabled = vis.length === 0;
+    }
+
+    function applyFilter() {
+        var kw = input ? input.value.trim().toLowerCase() : '';
+        var visible = 0;
+        items().forEach(function (item) {
+            var hit = kw === '' || item.textContent.toLowerCase().indexOf(kw) > -1;
+            item.style.display = hit ? '' : 'none';
+            if (hit) visible++;
+        });
+        if (emptyTip) emptyTip.style.display = (hasItems && visible === 0) ? '' : 'none';
+        if (clearBtn) clearBtn.style.display = (input && input.value.length > 0) ? 'block' : 'none';
+        syncToggleAll();
+    }
+
     list.addEventListener('click', function (e) {
         var q = e.target.closest('.faq-question');
-        if (!q || !list.contains(q)) {
-            return;
-        }
+        if (!q || !list.contains(q)) return;
         var item = q.closest('.faq-item');
         if (item) {
             setOpen(item, !item.classList.contains('open'));
+            syncToggleAll();
         }
     });
 
-    // 键盘可达：Enter / Space 切换
     list.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') {
-            return;
-        }
+        if (e.key !== 'Enter' && e.key !== ' ') return;
         var q = e.target.closest('.faq-question');
-        if (!q) {
-            return;
-        }
+        if (!q) return;
         e.preventDefault();
-        q.click();
+        var item = q.closest('.faq-item');
+        if (item) {
+            setOpen(item, !item.classList.contains('open'));
+            syncToggleAll();
+        }
     });
 
-    // 搜索过滤
-    var input = document.getElementById('faq_search');
-    var emptyTip = document.getElementById('faq_no_result');
-    if (input) {
-        input.addEventListener('input', function () {
-            var kw = input.value.trim().toLowerCase();
-            var visible = 0;
-            items().forEach(function (item) {
-                var hit = kw === '' || item.textContent.toLowerCase().indexOf(kw) > -1;
-                item.style.display = hit ? '' : 'none';
-                if (hit) {
-                    visible++;
-                }
-            });
-            if (emptyTip) {
-                emptyTip.style.display = visible === 0 ? '' : 'none';
-            }
-        });
-    }
+    if (input) input.addEventListener('input', applyFilter);
 
-    // 全部展开 / 收起
-    var toggleAll = document.getElementById('faq_toggle_all');
+    function clearSearch() {
+        if (input) {
+            input.value = '';
+            applyFilter();
+            input.focus();
+        }
+    }
+    if (clearBtn) clearBtn.addEventListener('click', clearSearch);
+    if (resetBtn) resetBtn.addEventListener('click', clearSearch);
+
     if (toggleAll) {
         toggleAll.addEventListener('click', function () {
-            var all = items();
-            var anyClosed = false;
-            all.forEach(function (item) {
-                if (item.style.display !== 'none' && !item.classList.contains('open')) {
-                    anyClosed = true;
-                }
-            });
-            all.forEach(function (item) {
-                if (item.style.display !== 'none') {
-                    setOpen(item, anyClosed);
-                }
-            });
-            var LANG = window.LANG || {};
-            toggleAll.textContent = anyClosed
-                ? (LANG.faq_collapse || '全部收起')
-                : (LANG.faq_expand || '全部展开');
+            var vis = visibleItems();
+            if (vis.length === 0) return;
+            var allOpen = vis.every(function (it) { return it.classList.contains('open'); });
+            vis.forEach(function (it) { setOpen(it, !allOpen); });
+            syncToggleAll();
         });
     }
+
+    syncToggleAll();
 })();
 </script>
 {% endblock %}

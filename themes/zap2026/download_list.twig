@@ -1,0 +1,51 @@
+{% extends 'layout/default.twig' %}
+
+{% block content %}
+{% set catNode = pageState.node ?? {} %}
+{% set items = apply_filters('zap2026_list_items', nodes|default([]), { mime: 'download' }) %}
+{% set total = page is not null ? page.total() : items|length %}
+{{ include('partials/_breadcrumb.twig') }}
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col z-wide-col">
+        {% endif %}
+            {{ include('partials/_list_header.twig', { title: catNode.title|default(__t('front.download_center', '下载中心')), sub: catNode.description|default('')|striptags|trim, total: total }) }}
+            {% if items is empty %}
+                {{ include('partials/_empty.twig', { tip: __t('front.no_downloads', '暂无下载资源') }) }}
+            {% else %}
+                <div class="row g-4 z-dl-grid">
+                    {% for item in items %}
+                        <div class="col-12 col-md-6 col-lg-4 z-dl-col">
+                            <div class="z-dl-card">
+                                <div class="z-dl-top">
+                                    <div class="z-dl-badge"><i class="fa {{ item.fileIcon }}"></i><span>{{ item.fileExt ?: 'FILE' }}</span></div>
+                                    <div class="z-dl-headtext">
+                                        <h2 class="z-dl-title"><a href="{{ item.url }}" title="{{ item.title }}">{{ item.title }}</a></h2>
+                                        <div class="z-dl-meta">
+                                            {% if (item.fileSize ?? '') != '' %}<span><i class="fa fa-database"></i> {{ item.fileSize }}</span>{% endif %}
+                                            <span><i class="fa fa-calendar-o"></i> {{ item.pub_time|date('Y-m-d') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% if (item.summary ?? '') != '' %}<p class="z-dl-desc">{{ item.summary }}</p>{% endif %}
+                                <div class="z-dl-actions">
+                                    <a href="{{ item.url }}" class="z-dl-detail">{{ __t('front.view_detail', '查看详情') }}</a>
+                                    {% if (item.fileUrl ?? '') != '' %}
+                                        <a href="{{ item.fileUrl }}" class="z-dl-btn" download="{{ item.title }}"><i class="fa fa-download"></i> {{ __t('front.download_now', '立即下载') }}</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                {{ include('partials/_pagination.twig', { page: page ?? null }) }}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

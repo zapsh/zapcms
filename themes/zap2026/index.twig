@@ -11,7 +11,7 @@
 {% if banners is empty %}
     {% set banners = defaultSlides %}
 {% endif %}
-{% set latestNews = pageState.getLatestNews() %}
+{% set home = apply_filters('zap2026_home_data', {}) %}
 
 <main class="site-main">
     {# ── Hero ── #}
@@ -62,18 +62,20 @@
     </section>
 
     {# ── 关于我们 ── #}
-    {% set about = option('zap2026_home.about_us') %}
-    {% if about %}
+    {% if home.aboutEnabled and home.aboutBody is not empty %}
     <section class="z-section z-about">
         <div class="container">
             <div class="row g-4 g-lg-5 align-items-start">
                 <div class="col-lg-4">
-                    <span class="z-eyebrow">About Us</span>
-                    <h2 class="z-section-title">{{ __t('front.about_us', '关于我们') }}</h2>
-                    <p class="z-section-sub">专注企业数字化，<br>打造有温度的产品。</p>
+                    {% if home.aboutSubtitle != '' %}<span class="z-eyebrow">{{ home.aboutSubtitle }}</span>{% endif %}
+                    <h2 class="z-section-title">{{ home.aboutTitle }}</h2>
+                    {% if home.aboutTagline|trim != '' %}<p class="z-section-sub">{{ home.aboutTagline|e|nl2br }}</p>{% endif %}
+                    {% if home.aboutMoreText|trim != '' and home.aboutMoreUrl != '' %}
+                        <a href="{{ home.aboutMoreUrl }}" class="z-more-btn mt-4">{{ home.aboutMoreText }} <i class="fa fa-arrow-right"></i></a>
+                    {% endif %}
                 </div>
                 <div class="col-lg-8">
-                    <div class="z-about-content">{{ about|raw }}</div>
+                    <div class="z-about-content">{{ home.aboutBody|raw }}</div>
                 </div>
             </div>
         </div>
@@ -81,53 +83,93 @@
     {% endif %}
 
     {# ── 服务项目 ── #}
-    {% set serviceTitle = option('zap2026_home.service_title') %}
-    {% if serviceTitle %}
-        {% set count = 0 %}
-        {% for i in 1..6 %}{% if option('zap2026_home.service' ~ i ~ '_title') %}{% set count = count + 1 %}{% endif %}{% endfor %}
+    {% if home.serviceEnabled and home.serviceTitle != '' and home.serviceItems is not empty %}
+        {% set count = home.serviceItems|length %}
         {% set col = count <= 3 ? 4 : (count <= 4 ? 3 : 4) %}
         <section class="z-section z-services">
             <div class="container">
                 <div class="z-section-head">
                     <div>
-                        <span class="z-eyebrow">{{ option('zap2026_home.service_subtitle') }}</span>
-                        <h2 class="z-section-title">{{ serviceTitle }}</h2>
+                        {% if home.serviceSubtitle != '' %}<span class="z-eyebrow">{{ home.serviceSubtitle }}</span>{% endif %}
+                        <h2 class="z-section-title">{{ home.serviceTitle }}</h2>
                     </div>
                 </div>
                 <div class="row g-4">
-                    {% set idx = 0 %}
-                    {% for i in 1..6 %}
-                        {% set stitle = option('zap2026_home.service' ~ i ~ '_title') %}
-                        {% if stitle %}
-                        {% set idx = idx + 1 %}
+                    {% for sitem in home.serviceItems %}
                         <div class="col-lg-{{ col }} col-md-6">
                             <div class="z-card">
-                                <span class="z-card-num">{{ '%02d'|format(idx) }}</span>
-                                {% set sicon = option('zap2026_home.service' ~ i ~ '_icon') %}
-                                {% if sicon %}<div class="z-card-icon"><i class="{{ sicon }}"></i></div>{% endif %}
-                                <h3 class="z-card-title">{{ stitle }}</h3>
-                                <p class="z-card-text">{{ option('zap2026_home.service' ~ i ~ '_content') }}</p>
+                                <span class="z-card-num">{{ '%02d'|format(loop.index) }}</span>
+                                {% if sitem.icon != '' %}<div class="z-card-icon"><i class="{{ sitem.icon }}"></i></div>{% endif %}
+                                <h3 class="z-card-title">{{ sitem.title }}</h3>
+                                <p class="z-card-text">{{ sitem.content }}</p>
                             </div>
                         </div>
-                        {% endif %}
                     {% endfor %}
                 </div>
             </div>
         </section>
     {% endif %}
 
+    {# ── 精选产品 ── #}
+    {% if home.productEnabled and home.products is not empty %}
+    <section class="z-section z-products">
+        <div class="container">
+            <div class="z-section-head">
+                <div>
+                    {% if home.productSubtitle != '' %}<span class="z-eyebrow">{{ home.productSubtitle }}</span>{% endif %}
+                    <h2 class="z-section-title">{{ home.productTitle }}</h2>
+                </div>
+                {% if home.productMoreText|trim != '' and home.productMoreUrl != '' %}
+                <a href="{{ home.productMoreUrl }}" class="z-more-btn">{{ home.productMoreText }} <i class="fa fa-arrow-right"></i></a>
+                {% endif %}
+            </div>
+            <div class="row g-4 z-pd-grid">
+                {% for p in home.products %}
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <article class="z-pd-card">
+                        <a href="{{ p.url }}" class="z-pd-media">
+                            {% if p.image != '' %}
+                            <img src="{{ thumb(p.image, 600, 450) }}" alt="{{ p.title }}" loading="lazy">
+                            {% else %}
+                            <span class="z-pd-noimg"><i class="fa fa-image"></i></span>
+                            {% endif %}
+                            {% if p.catLabel != '' %}<span class="z-pd-cat">{{ p.catLabel }}</span>{% endif %}
+                        </a>
+                        <div class="z-pd-body">
+                            <h3 class="z-pd-title"><a href="{{ p.url }}">{{ p.title }}</a></h3>
+                            {% if p.desc != '' %}<p class="z-pd-desc">{{ p.desc }}</p>{% endif %}
+                        </div>
+                        <div class="z-pd-foot">
+                            {% if p.price > 0 %}
+                            <span class="z-pd-price"><small>¥</small>{{ number_format(p.price, 2) }}</span>
+                            {% else %}
+                            <span class="z-pd-price-none">暂无报价</span>
+                            {% endif %}
+                            <a href="{{ p.url }}" class="z-pd-more">详情 <i class="fa fa-angle-right"></i></a>
+                        </div>
+                    </article>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
     {# ── 最新动态 ── #}
-    {% if latestNews is not empty %}
+    {% if home.newsEnabled and home.news is not empty %}
     <section class="z-section z-news">
         <div class="container">
             <div class="z-section-head">
                 <div>
-                    <span class="z-eyebrow">Latest News</span>
-                    <h2 class="z-section-title">{{ __t('front.latest_news', '最新动态') }}</h2>
+                    {% if home.newsSubtitle != '' %}<span class="z-eyebrow">{{ home.newsSubtitle }}</span>{% endif %}
+                    <h2 class="z-section-title">{{ home.newsTitle }}</h2>
                 </div>
+                {% if home.newsMoreText|trim != '' and home.newsMoreUrl != '' %}
+                <a href="{{ home.newsMoreUrl }}" class="z-more-btn">{{ home.newsMoreText }} <i class="fa fa-arrow-right"></i></a>
+                {% endif %}
             </div>
             <div class="z-news-list">
-                {% for news in latestNews %}
+                {% for news in home.news %}
                     {% set w = node_config(news.node_type ?? 'article', 'list_image_width', 400) %}
                     {% set h = node_config(news.node_type ?? 'article', 'list_image_height', 300) %}
                     <a href="{{ node_url(news) }}" class="z-news-item">
@@ -137,7 +179,7 @@
                         <div class="z-news-body">
                             <span class="z-news-date"><i class="fa fa-calendar"></i> {{ news.pub_time|date('Y-m-d') }}</span>
                             <h3 class="z-news-title">{{ news.title }}</h3>
-                            <p class="z-news-excerpt">{{ (news.content|striptags)|slice(0, 90) }}</p>
+                            <p class="z-news-excerpt">{{ news.excerpt_text }}</p>
                             <span class="z-news-more">{{ __t('front.read_more', '阅读全文') }} <i class="fa fa-arrow-right"></i></span>
                         </div>
                     </a>

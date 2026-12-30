@@ -1,0 +1,33 @@
+{# 卡片列表项：item 为 zap2026_list_items 处理后的节点；isProduct 控制价格展示 #}
+{% set isProduct = isProduct|default((item.node_type ?? '') == 'product') %}
+<div class="z-post-card">
+    <a href="{{ item.url|default(node_url(item)) }}" class="z-card-media" aria-label="{{ item.title }}">
+        {% if (item.coverSrc ?? '') != '' %}
+            <img src="{{ item.coverSrc }}" alt="{{ item.title }}" loading="lazy">
+        {% else %}
+            <span class="z-thumb-empty"><i class="fa fa-{{ isProduct ? 'cube' : 'picture-o' }}"></i></span>
+        {% endif %}
+        {% if (item.is_top ?? 0) > 0 %}<span class="z-top-badge">{{ __t('front.is_top', '置顶') }}</span>{% endif %}
+    </a>
+    <div class="z-card-body">
+        {% if isProduct %}
+            <h2 class="z-item-title"><a href="{{ item.url|default(node_url(item)) }}" title="{{ item.title }}">{{ item.title }}</a></h2>
+            {% if (item.summary ?? '') != '' %}<p class="z-card-excerpt">{{ item.summary }}</p>{% endif %}
+            <div class="z-card-foot">
+                {% if (item.priceVal|default(0)) > 0 %}
+                    <span class="z-card-price"><small>¥</small>{{ number_format(item.priceVal, 2) }}</span>
+                {% else %}
+                    <span class="z-card-price-none">{{ __t('front.price_pending', '暂无报价') }}</span>
+                {% endif %}
+                <a href="{{ item.url|default(node_url(item)) }}" class="z-card-more" aria-label="{{ __t('front.view_detail', '查看详情') }}"><i class="fa fa-arrow-right"></i></a>
+            </div>
+        {% else %}
+            <div class="z-card-meta">
+                <span><i class="fa fa-calendar-o"></i> {{ item.pub_time|date('Y-m-d') }}</span>
+                {% if (item.hits ?? 0) > 0 %}<span><i class="fa fa-eye"></i> {{ item.hits }}</span>{% endif %}
+            </div>
+            <h2 class="z-item-title"><a href="{{ item.url|default(node_url(item)) }}" title="{{ item.title }}">{{ item.title }}</a></h2>
+            {% if (item.summary ?? '') != '' %}<p class="z-card-excerpt">{{ item.summary }}</p>{% endif %}
+        {% endif %}
+    </div>
+</div>

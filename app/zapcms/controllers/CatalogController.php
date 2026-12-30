@@ -399,7 +399,7 @@ class CatalogController extends AdminController
     /**
      * 菜单构建器「链接目标」搜索：栏目 + 内容节点一次返回
      *
-     * GET: keyword（为空返回空列表）、node_type（可选，过滤栏目/节点模型）、limit
+     * GET: keyword（为空返回初始列表，纯数字时额外按 ID 精确匹配）、node_type（可选，过滤栏目/节点模型）、limit
      * 响应: {code:0, catalogs:[{kind:'catalog',id,title,path_label}],
      *        nodes:[{kind:'node',id,title,path_label}]}
      */
@@ -410,41 +410,75 @@ class CatalogController extends AdminController
         $nodeType = trim((string) Request::get('node_type', ''));
         $limit    = min(50, max(1, intval(Request::get('limit', 30))));
 
+        // 栏目（含 node_type 过滤，供「单页」面板使用）；关键词为空时返回按路径排序的初始列表
+        $conds = [];
+        if ($nodeType !== '') {
+            $conds[] = ['mime_type', $nodeType];
+        }
         $catalogs = [];
-        $nodes    = [];
+        foreach (Catalog::instance()->search($keyword, $limit, $conds, '', ['node_type']) as $row) {
+            $level = max(1, (int) ($row['level'] ?? 1));
+            $catalogs[(int) $row['id']] = [
+                'kind'       => 'catalog',
+                'id'         => (int) $row['id'],
+                'title'      => (string) ($row['title'] ?? ''),
+                'path_label' => str_repeat('— ', $level - 1) . (string) ($row['title'] ?? ''),
+            ];
+        }
+
+        // 内容节点：排除分类/标签项，按模型过滤
+        $query = DB::table('node')->whereNotIn('node_type', ['category', 'tag']);
         if ($keyword !== '') {
-            // 栏目（含 node_type 过滤，供「单页」面板使用）
-            $conds = [];
+            $query->where('title', 'LIKE', "%{$keyword}%");
+        }
+        if ($nodeType !== '') {
+            $query->where('node_type', $nodeType);
+        }
+        $nodes = [];
+        foreach ($query->orderBy('id', 'DESC')->limit($limit)->get(FETCH_ASSOC) ?: [] as $row) {
+            $nodes[(int) $row['id']] = [
+                'kind'       => 'node',
+                'id'         => (int) $row['id'],
+                'title'      => (string) ($row['title'] ?? ''),
+                'path_label' => (string) ($row['title'] ?? ''),
+            ];
+        }
+
+        // 纯数字关键词支持按 ID 精确命中（置顶且不重复）
+        if ($keyword !== '' && ctype_digit($keyword)) {
+            $targetId = (int) $keyword;
+            $catQuery = DB::table('node')->where('id', $targetId)->where('node_type', 'category');
             if ($nodeType !== '') {
-                $conds[] = ['mime_type', $nodeType];
+                $catQuery->where('mime_type', $nodeType);
             }
-            foreach (Catalog::instance()->search($keyword, $limit, $conds, '', ['node_type']) as $row) {
-                $level = max(1, (int) ($row['level'] ?? 1));
-                $catalogs[] = [
-                    'kind'       => 'node',
-                    'id'         => (int) $row['id'],
-                    'title'      => (string) ($row['title'] ?? ''),
-                    'path_label' => str_repeat('— ', $level - 1) . (string) ($row['title'] ?? ''),
-                ];
+            if ($catRow = $catQuery->fetch(FETCH_ASSOC)) {
+                $level = max(1, (int) ($catRow['level'] ?? 1));
+                $catalogs = [$targetId => [
+                    'kind'       => 'catalog',
+                    'id'         => $targetId,
+                    'title'      => (string) ($catRow['title'] ?? ''),
+                    'path_label' => str_repeat('— ', $level - 1) . (string) ($catRow['title'] ?? ''),
+                ]] + $catalogs;
             }
 
-            // 内容节点：排除分类/标签项，按模型过滤
-            $query = DB::table('node')
-                ->where('title', 'LIKE', "%{$keyword}%")
-                ->whereNotIn('node_type', ['category', 'tag']);
+            $nodeQuery = DB::table('node')->where('id', $targetId)->whereNotIn('node_type', ['category', 'tag']);
             if ($nodeType !== '') {
-                $query->where('node_type', $nodeType);
+                $nodeQuery->where('node_type', $nodeType);
             }
-            foreach ($query->orderBy('id', 'DESC')->limit($limit)->get(FETCH_ASSOC) ?: [] as $row) {
-                $nodes[] = [
+            if ($nodeRow = $nodeQuery->fetch(FETCH_ASSOC)) {
+                $nodes = [$targetId => [
                     'kind'       => 'node',
-                    'id'         => (int) $row['id'],
-                    'title'      => (string) ($row['title'] ?? ''),
-                    'path_label' => (string) ($row['title'] ?? ''),
-                ];
+                    'id'         => $targetId,
+                    'title'      => (string) ($nodeRow['title'] ?? ''),
+                    'path_label' => (string) ($nodeRow['title'] ?? ''),
+                ]] + $nodes;
             }
         }
 
-        Response::json(['code' => 0, 'catalogs' => $catalogs, 'nodes' => $nodes]);
+        Response::json([
+            'code'     => 0,
+            'catalogs' => array_values(array_slice($catalogs, 0, $limit)),
+            'nodes'    => array_values(array_slice($nodes, 0, $limit)),
+        ]);
     }
 }

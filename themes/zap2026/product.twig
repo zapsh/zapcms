@@ -2,54 +2,140 @@
 
 {% block content %}
 {% set nodeType = node.node_type ?? 'product' %}
-{% set detailW = node_config(nodeType, 'detail_image_width', 750) %}
-{% set detailH = node_config(nodeType, 'detail_image_height', 480) %}
-{% set imageUrl = thumb(node.image ?? '', detailW, detailH) %}
+{% set detailData = apply_filters('zap2026_detail_data', {}, node) %}
+{% set gallery = detailData.gallery|default([]) %}
+{% set pv = node.meta.price|default(0) %}
 {{ include('partials/_breadcrumb.twig') }}
-<div class="container">
-    <div class="row">
-        {{ include('partials/_sidebar.twig') }}
-        <div class="col-sm-9">
-            <div class="content-wrap">
-                <div class="product-detail">
-                    <div class="row">
-                        <div class="col-sm-6">
-                            <div class="product-gallery text-center">
-                                <img src="{{ imageUrl }}" class="product-detail-img img-fluid" alt="{{ node.title }}">
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            <div class="z-product-panel">
+                <div class="row g-4 align-items-start">
+                    <div class="col-12 col-md-6">
+                        <div class="z-gallery">
+                            <div class="z-gallery-main">
+                                {% if gallery is not empty %}
+                                    <img id="zMainImg" src="{{ gallery|first }}" alt="{{ node.title }}">
+                                {% else %}
+                                    <div class="z-thumb-empty z-gallery-empty"><i class="fa fa-cube"></i></div>
+                                {% endif %}
                             </div>
-                        </div>
-                        <div class="col-sm-6">
-                            <h2 class="product-title">{{ node.title }}</h2>
-                            {% set priceHtml = '<span class="product-price-label">' ~ __t('front.price', '价格') ~ '</span><span class="product-price-currency">¥</span><span class="product-price-value">' ~ number_format(node.meta.price|default(0), 2) ~ '</span>' %}
-                            {% set priceHtml = apply_filters('mall_product_price', priceHtml, node) %}
-                            {% if priceHtml != '' %}
-                            <div class="product-price">{{ priceHtml|raw }}</div>
+                            {% if gallery|length > 1 %}
+                            <div class="z-gallery-thumbs" role="list">
+                                {% for g in gallery %}
+                                    <button type="button" class="z-g-thumb{{ loop.first ? ' active' : '' }}" data-full="{{ g }}"
+                                            aria-label="产品图 {{ loop.index }}" aria-pressed="{{ loop.first ? 'true' : 'false' }}">
+                                        <img src="{{ g }}" alt="{{ node.title }} {{ loop.index }}" loading="lazy">
+                                    </button>
+                                {% endfor %}
+                            </div>
                             {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div class="z-pro-info">
+                            {% if detailData.cat %}
+                                <a class="z-detail-cat" href="{{ detailData.cat.url }}">{{ detailData.cat.title }}</a>
+                            {% endif %}
+                            <h1 class="product-title">{{ node.title }}</h1>
+
+                            {% set priceValHtml = (pv > 0)
+                                ? ('<span class="product-price-currency">¥</span><span class="product-price-value">' ~ number_format(pv, 2) ~ '</span>')
+                                : ('<span class="product-price-none">' ~ __t('front.price_pending', '暂无报价') ~ '</span>') %}
+                            {% set defaultPriceHtml = '<span class="product-price-label">' ~ __t('front.price', '参考价格') ~ '</span>' ~ priceValHtml %}
+                            {% set priceHtml = apply_filters('mall_product_price', defaultPriceHtml, node) %}
+                            <div class="product-price z-price-panel">{{ (priceHtml != '' ? priceHtml : defaultPriceHtml)|raw }}</div>
+
                             {{ hook('mall_product_sku', node)|raw }}
-                            {% if node.excerpt is not empty %}
-                            <p class="product-excerpt text-muted">{{ node.excerpt }}</p>
+
+                            {% set proSummary = (node.excerpt ?? '')|striptags|trim %}
+                            {% if proSummary == '' %}{% set proSummary = (node.description ?? '')|striptags|trim %}{% endif %}
+                            {% if proSummary != '' %}
+                            <div class="z-pro-summary">
+                                <div class="z-pro-summary-title"><i class="fa fa-file-text-o"></i> {{ __t('front.product_brief', '产品简介') }}</div>
+                                <p>{{ proSummary }}</p>
+                            </div>
                             {% endif %}
-                            <div class="product-meta">
-                                {% if node.pub_time is not empty %}
-                                <span class="text-muted"><i class="fa fa-calendar"></i> {{ node.pub_time|date('Y-m-d') }}</span>
-                                {% endif %}
-                                {% if node.hits is not empty %}
-                                <span class="text-muted">&nbsp;&nbsp;<i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</span>
-                                {% endif %}
+
+                            <div class="z-pro-actions">
+                                <a href="{{ detailData.inquiryUrl }}" class="z-btn-primary"><i class="fa fa-envelope-o"></i> {{ __t('front.inquire_now', '咨询详情') }}</a>
+                                <a href="{{ detailData.backUrl }}" class="z-btn-outline"><i class="fa fa-th"></i> {{ __t('front.more_products', '更多产品') }}</a>
+                            </div>
+
+                            <div class="product-meta z-pro-meta">
+                                {% if node.pub_time is not empty %}<span><i class="fa fa-calendar-o"></i> {{ node.pub_time|date('Y-m-d') }}</span>{% endif %}
+                                {% if (node.hits ?? 0) > 0 %}<span><i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</span>{% endif %}
                             </div>
                         </div>
                     </div>
-                    {% if node.content is not empty %}
-                    <div class="product-content">
-                        <h3 class="section-title">{{ __t('front.product_detail', '产品详情') }}</h3>
-                        <div class="post-content">
-                            {{ node.content|raw }}
-                        </div>
-                    </div>
-                    {% endif %}
                 </div>
+
+                {% if (node.content ?? '')|trim != '' %}
+                <div class="product-content z-pro-body">
+                    <div class="z-body-head"><h2>{{ __t('front.product_detail', '产品详情') }}</h2></div>
+                    <div class="entry-content">{{ node.content|raw }}</div>
+                </div>
+                {% endif %}
             </div>
+
+            {% if detailData.related is not empty %}
+            <section class="z-related-block">
+                <div class="z-body-head"><h2>{{ __t('front.related_products', '相关产品') }}</h2></div>
+                <div class="row g-4">
+                    {% for r in detailData.related %}
+                        <div class="col-12 col-sm-6 col-xl-3 z-rel-col">
+                            <div class="z-rel-card z-pro-rel-card">
+                                <a href="{{ r.url }}" class="z-rel-media">
+                                    {% if r.coverSrc != '' %}
+                                        <img src="{{ r.coverSrc }}" alt="{{ r.title }}" loading="lazy">
+                                    {% else %}
+                                        <span class="z-thumb-empty"><i class="fa fa-cube"></i></span>
+                                    {% endif %}
+                                </a>
+                                <div class="z-rel-body">
+                                    <h3 class="z-rel-title"><a href="{{ r.url }}" title="{{ r.title }}">{{ r.title }}</a></h3>
+                                    {% if r.price > 0 %}
+                                        <span class="z-card-price"><small>¥</small>{{ number_format(r.price, 2) }}</span>
+                                    {% else %}
+                                        <span class="z-card-price-none">{{ __t('front.price_pending', '暂无报价') }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
         </div>
     </div>
 </div>
+
+{% if gallery|length > 1 %}
+<script>
+(function () {
+    var mainImg = document.getElementById('zMainImg');
+    if (!mainImg) return;
+    var thumbs = document.querySelectorAll('.z-gallery-thumbs .z-g-thumb');
+    thumbs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var full = btn.getAttribute('data-full');
+            if (!full || mainImg.getAttribute('src') === full) return;
+            mainImg.setAttribute('src', full);
+            thumbs.forEach(function (b) {
+                b.classList.remove('active');
+                b.setAttribute('aria-pressed', 'false');
+            });
+            btn.classList.add('active');
+            btn.setAttribute('aria-pressed', 'true');
+        });
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -3,49 +3,86 @@
 {% block content %}
 {% do pageState.offsetSet('isSearch', true) %}
 {% set keyword = (query ?? '')|trim %}
-{% set total = page is not empty ? page.total() : (data_list|default([])|length) %}
+{% set total = page is not null ? page.total() : data_list|default([])|length %}
+{% set items = keyword != '' ? apply_filters('zap2026_list_items', data_list|default([]), { keyword: keyword }) : [] %}
 {% set typeLabels = { article: __t('front.search_type_article', '文章'), product: __t('front.search_type_product', '产品'), faq: __t('front.search_type_faq', 'FAQ'), catalog: __t('front.search_type_catalog', '栏目'), page: __t('front.search_type_page', '页面') } %}
+{% set searchUrl = append_url_suffix(locale_site_url('/search')) %}
+{% set navLinks = nav_menu('top') %}
 
 {{ include('partials/_breadcrumb.twig') }}
-<div class="container">
+<div class="container z-page-container">
     <div class="row">
-        {{ include('partials/_sidebar.twig', { node: { title: __t('front.search', '搜索') }, subCatalogList: category_nav() }) }}
-        <div class="col-sm-9">
-            <div class="content-wrap search-page">
-                <form class="search-form" method="get" action="{{ append_url_suffix(site_url('/search')) }}">
+        <div class="col-12">
+            <div class="z-search-box z-panel">
+                <div class="z-search-head">
+                    <h1 class="z-list-title">{{ __t('front.search_title', '站内搜索') }}</h1>
+                    {% if keyword != '' %}<span class="z-search-badge">“{{ keyword }}”</span>{% endif %}
+                </div>
+
+                <form class="search-form z-search-form" method="get" action="{{ searchUrl }}">
                     <div class="faq-search-wrap">
                         <i class="fa fa-search faq-search-icon"></i>
                         <input type="text" name="q" class="faq-search-input" placeholder="{{ __t('front.search_placeholder', '请输入关键词，如：网站建设、产品名称…') }}" autocomplete="off" value="{{ keyword }}">
                         {% if keyword != '' %}
-                            <a class="faq-search-clear" href="{{ append_url_suffix(site_url('/search')) }}" title="{{ __t('front.search_clear', '清除搜索词') }}">&times;</a>
+                            <a class="faq-search-clear" href="{{ searchUrl }}" title="{{ __t('front.search_clear', '清除搜索词') }}" aria-label="{{ __t('front.search_clear', '清除搜索词') }}">&times;</a>
                         {% endif %}
                     </div>
-                    <button class="search-btn" type="submit"><i class="fa fa-search"></i> {{ __t('front.search', '搜索') }}</button>
+                    <button class="search-btn z-search-submit" type="submit"><i class="fa fa-search"></i> {{ __t('front.search', '搜索') }}</button>
                 </form>
 
                 {% if keyword == '' %}
-                    <div class="search-empty"><i class="fa fa-search"></i><p>{{ __t('front.search_prompt', '请输入关键词开始搜索') }}</p></div>
-                {% elseif data_list is empty %}
-                    <div class="search-empty"><i class="fa fa-frown-o"></i><p>{{ __t('front.search_not_found_a', '未找到与') }} “<strong>{{ keyword }}</strong>” {{ __t('front.search_not_found_b', '相关的内容') }}</p><p class="search-suggest">{{ __t('front.search_suggest', '建议：检查关键词是否输错，或尝试更换更短、更常见的关键词') }}</p></div>
-                {% else %}
-                    <div class="search-stats">{{ __t('front.search_found_a', '共找到') }} <strong>{{ total }}</strong> {{ __t('front.search_found_b', '条与') }} “<strong>{{ keyword }}</strong>” {{ __t('front.search_found_c', '相关的结果') }}</div>
-                    {% for node in data_list %}
-                        <article class="search-result-item">
-                            <h4 class="search-result-title"><a href="{{ node_url(node) }}">{{ node.title }}</a></h4>
-                            <div class="search-meta">
-                                <span class="search-tag search-tag--{{ node.node_type }}">
-                                    {{ typeLabels[node.node_type] ?? (node.node_type ?? __t('front.content', '内容')) }}
-                                </span>
-                                {% if node.pub_time is not empty %}
-                                    <span><i class="fa fa-calendar"></i> {{ node.pub_time|date('Y-m-d') }}</span>
-                                {% endif %}
-                                {% if node.views is not empty %}
-                                    <span><i class="fa fa-eye"></i> {{ node.views }} {{ __t('front.views', '次浏览') }}</span>
-                                {% endif %}
+                    <div class="search-empty z-search-empty">
+                        <div class="z-empty-icon"><i class="fa fa-search"></i></div>
+                        <p class="z-empty-title">{{ __t('front.search_prompt', '请输入关键词开始搜索') }}</p>
+                        <p class="z-empty-desc">{{ __t('front.search_prompt_sub', '支持搜索文章标题、产品型号与常见问题关键词。') }}</p>
+                        {% if navLinks is not empty %}
+                            <div class="z-search-sugg">
+                                <span>{{ __t('front.browse_channels', '或直接浏览栏目：') }}</span>
+                                {% for m in navLinks %}<a href="{{ m.url|default(home_url()) }}">{{ m.title }}</a>{% endfor %}
                             </div>
-                            <p class="search-result-desc">{{ (node.content|striptags)|slice(0, 160) }}</p>
-                        </article>
-                    {% endfor %}
+                        {% endif %}
+                    </div>
+                {% elseif items is empty %}
+                    <div class="search-empty z-search-empty">
+                        <div class="z-empty-icon"><i class="fa fa-frown-o"></i></div>
+                        <p class="z-empty-title">{{ __t('front.search_not_found_a', '未找到与') }} “<strong>{{ keyword }}</strong>” {{ __t('front.search_not_found_b', '相关的内容') }}</p>
+                        <p class="z-empty-desc">{{ __t('front.search_suggest', '建议：检查关键词是否输错，或尝试更换更短、更常见的关键词') }}</p>
+                        {% if navLinks is not empty %}
+                            <div class="z-search-sugg">
+                                <span>{{ __t('front.browse_channels', '或直接浏览栏目：') }}</span>
+                                {% for m in navLinks %}<a href="{{ m.url|default(home_url()) }}">{{ m.title }}</a>{% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="search-stats z-search-stats">
+                        {{ __t('front.search_found_a', '共找到') }} <strong>{{ total }}</strong> {{ __t('front.search_found_b', '条与') }}
+                        “<span class="z-kw">{{ keyword }}</span>” {{ __t('front.search_found_c', '相关的结果') }}
+                    </div>
+                    <div class="z-search-results">
+                        {% for node in items %}
+                            <article class="search-result-item z-search-item">
+                                {% if (node.coverSrc ?? '') != '' %}
+                                    <a href="{{ node.url }}" class="z-sr-thumb">
+                                        <img src="{{ node.coverSrc }}" alt="{{ node.title }}" loading="lazy">
+                                    </a>
+                                {% endif %}
+                                <div class="z-sr-body">
+                                    <h2 class="search-result-title z-sr-title">
+                                        <a href="{{ node.url }}">{{ (node.titleHtml is defined) ? node.titleHtml|raw : node.title }}</a>
+                                    </h2>
+                                    <div class="search-meta z-sr-meta">
+                                        <span class="search-tag search-tag--{{ node.node_type }}">{{ typeLabels[node.node_type] ?? (node.node_type ?? __t('front.content', '内容')) }}</span>
+                                        {% if node.pub_time is not empty %}<span><i class="fa fa-calendar-o"></i> {{ node.pub_time|date('Y-m-d') }}</span>{% endif %}
+                                        {% if (node.hits ?? 0) > 0 %}<span><i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</span>{% endif %}
+                                    </div>
+                                    {% if (node.summary ?? '') != '' %}
+                                        <p class="search-result-desc z-sr-desc">{{ (node.summaryHtml is defined) ? node.summaryHtml|raw : node.summary }}</p>
+                                    {% endif %}
+                                </div>
+                            </article>
+                        {% endfor %}
+                    </div>
                     {{ include('partials/_pagination.twig', { page: page ?? null }) }}
                 {% endif %}
             </div>

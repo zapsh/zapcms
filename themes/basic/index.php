@@ -13,11 +13,57 @@ if (empty($banners)) {
     $banners = $defaultSlides;
 }
 
-// 首页扩展数据
-$aboutRaw = (string) option('basic_home.about_us');
-$aboutFmt = function_exists('basic_home_about_format') ? basic_home_about_format($aboutRaw) : ['image' => '', 'content' => $aboutRaw];
-$featPd   = function_exists('basic_home_featured_products') ? basic_home_featured_products(4) : ['items' => [], 'listUrl' => ''];
-$latestNews = pageState()->getLatestNews(4);
+// 首页扩展数据（新配置项在首次保存前未入库，均提供与历史表现一致的默认值）
+$aboutEnabled = option('basic_home.about_enabled', '1') !== '0';
+$aboutRaw     = (string) option('basic_home.about_us');
+$aboutFmt     = function_exists('basic_home_about_format') ? basic_home_about_format($aboutRaw) : ['image' => '', 'content' => $aboutRaw];
+$aboutImgOpt  = trim((string) option('basic_home.about_image', ''));
+if ($aboutImgOpt !== '') {
+    $aboutFmt['image'] = $aboutImgOpt;
+}
+$aboutTitleOpt = trim((string) option('basic_home.about_title', ''));
+if ($aboutTitleOpt === '') $aboutTitleOpt = __t('front.about_us', '关于我们');
+$aboutSubOpt   = (string) option('basic_home.about_subtitle', 'ABOUT US');
+$aboutMoreUrlOpt = trim((string) option('basic_home.about_more_url', ''));
+
+$svcEnabled  = option('basic_home.service_enabled', '1') !== '0';
+$svcTitleOpt = (string) option('basic_home.service_title', '服务项目');
+$svcSubOpt   = (string) option('basic_home.service_subtitle', 'SERVICES');
+$serviceItems = [];
+for ($i = 1; $i <= 6; $i++) {
+    $sTitle = trim((string) option("basic_home.service{$i}_title"));
+    if ($sTitle === '') continue;
+    $rawIcon = (string) option("basic_home.service{$i}_icon");
+    $serviceItems[] = [
+        'icon'    => function_exists('basic_home_icon_class') ? basic_home_icon_class($rawIcon) : trim($rawIcon),
+        'title'   => $sTitle,
+        'content' => trim(strip_tags((string) option("basic_home.service{$i}_content"))),
+    ];
+}
+
+$pdEnabled  = option('basic_home.product_enabled', '1') !== '0';
+$pdTitleOpt = trim((string) option('basic_home.product_title', '')) ?: '精选产品';
+$pdSubOpt   = (string) option('basic_home.product_subtitle', 'FEATURED PRODUCTS');
+$pdLimitOpt = max(1, min(12, (int) option('basic_home.product_limit', 4)));
+$pdCidOpt   = max(0, (int) option('basic_home.product_cid', 0));
+$pdOrderOpt = (string) option('basic_home.product_orderby', 'hits');
+$pdMoreText = (string) option('basic_home.product_more_text', '查看全部');
+$pdMoreUrlOpt = trim((string) option('basic_home.product_more_url', ''));
+$featPd = ($pdEnabled && function_exists('basic_home_featured_products'))
+    ? basic_home_featured_products($pdLimitOpt, $pdCidOpt, $pdOrderOpt)
+    : ['items' => [], 'listUrl' => ''];
+
+$newsEnabled = option('basic_home.news_enabled', '1') !== '0';
+$newsTitleOpt = trim((string) option('basic_home.news_title', '')) ?: __t('front.latest_news', '最新动态');
+$newsSubOpt   = (string) option('basic_home.news_subtitle', 'LATEST NEWS');
+$newsLimitOpt = max(1, min(12, (int) option('basic_home.news_limit', 4)));
+$newsCidOpt   = max(0, (int) option('basic_home.news_cid', 0));
+$newsOrderOpt = (string) option('basic_home.news_orderby', 'new');
+$newsMoreText = (string) option('basic_home.news_more_text', '查看全部');
+$newsMoreUrlOpt = trim((string) option('basic_home.news_more_url', ''));
+$latestNews = ($newsEnabled && function_exists('basic_home_latest_news'))
+    ? basic_home_latest_news($newsLimitOpt, $newsCidOpt, $newsOrderOpt)
+    : [];
 
 // 复用顶部菜单请求缓存解析栏目链接（零额外 SQL）
 $findTopMenuUrl = static function (array $items, array $keywords) use (&$findTopMenuUrl): string {
@@ -38,12 +84,12 @@ $findTopMenuUrl = static function (array $items, array $keywords) use (&$findTop
     return '';
 };
 $topMenu     = nav_menu('top');
-$aboutMoreUrl = $findTopMenuUrl($topMenu, ['公司简介', '关于我们']);
-$newsListUrl  = $findTopMenuUrl($topMenu, ['新闻中心']);
+$aboutMoreUrl = $aboutMoreUrlOpt !== '' ? $aboutMoreUrlOpt : $findTopMenuUrl($topMenu, ['公司简介', '关于我们']);
+$newsListUrl  = $newsMoreUrlOpt !== '' ? $newsMoreUrlOpt : $findTopMenuUrl($topMenu, ['新闻中心']);
 if ($newsListUrl === '') {
     $newsListUrl = site_url('news.html');
 }
-$pdListUrl = (string) ($featPd['listUrl'] ?? '');
+$pdListUrl = $pdMoreUrlOpt !== '' ? $pdMoreUrlOpt : (string) ($featPd['listUrl'] ?? '');
 
 ?>
 <main class="site-main home-modern">
@@ -85,14 +131,14 @@ $pdListUrl = (string) ($featPd['listUrl'] ?? '');
         </div>
     </div>
 
-    <?php if ($aboutRaw !== '' && trim(strip_tags($aboutRaw)) !== ''): ?>
+    <?php if ($aboutEnabled && (trim(strip_tags($aboutFmt['content'])) !== '' || $aboutFmt['image'] !== '')): ?>
     <section class="about-section home-about-section">
         <div class="container">
             <div class="row align-items-center home-about-row">
                 <?php if ($aboutFmt['image'] !== ''): ?>
                 <div class="col-lg-5 col-md-5 home-about-media-col">
                     <div class="home-about-media">
-                        <img src="<?php echo htmlspecialchars($aboutFmt['image'], ENT_QUOTES); ?>" alt="<?php echo __t('front.about_us', '关于我们'); ?>" loading="lazy">
+                        <img src="<?php echo htmlspecialchars($aboutFmt['image'], ENT_QUOTES); ?>" alt="<?php echo htmlspecialchars($aboutTitleOpt, ENT_QUOTES); ?>" loading="lazy">
                     </div>
                 </div>
                 <div class="col-lg-7 col-md-7">
@@ -100,8 +146,8 @@ $pdListUrl = (string) ($featPd['listUrl'] ?? '');
                 <div class="col-lg-10 offset-lg-1 col-md-12">
                 <?php endif; ?>
                     <div class="home-about-body">
-                        <p class="home-eyebrow">ABOUT US</p>
-                        <h2 class="home-about-title"><?php echo __t('front.about_us', '关于我们'); ?></h2>
+                        <?php if ($aboutSubOpt !== ''): ?><p class="home-eyebrow"><?php echo htmlspecialchars($aboutSubOpt, ENT_QUOTES); ?></p><?php endif; ?>
+                        <h2 class="home-about-title"><?php echo htmlspecialchars($aboutTitleOpt, ENT_QUOTES); ?></h2>
                         <div class="about-content home-about-text" id="homeAboutText">
                             <?php echo $aboutFmt['content']; ?>
                         </div>
@@ -120,28 +166,21 @@ $pdListUrl = (string) ($featPd['listUrl'] ?? '');
     </section>
     <?php endif; ?>
 
-    <?php if(option('basic_home.service_title')): ?>
+    <?php if ($svcEnabled && $svcTitleOpt !== '' && !empty($serviceItems)): ?>
     <section class="services services-modern">
         <div class="container">
             <div class="home-center-head">
-                <p class="home-eyebrow"><?php echo htmlspecialchars(option('basic_home.service_subtitle') ?: 'SERVICES'); ?></p>
-                <h2 class="home-sec-h2"><?php echo htmlspecialchars(option('basic_home.service_title')); ?></h2>
+                <?php if ($svcSubOpt !== ''): ?><p class="home-eyebrow"><?php echo htmlspecialchars($svcSubOpt, ENT_QUOTES); ?></p><?php endif; ?>
+                <h2 class="home-sec-h2"><?php echo htmlspecialchars($svcTitleOpt, ENT_QUOTES); ?></h2>
             </div>
             <div class="row services-grid">
                 <?php
-                $serviceCount = 0;
-                for ($i = 1; $i < 7; $i++) {
-                    if(option("basic_home.service{$i}_title")) {
-                        $serviceCount++;
-                    }
-                }
+                $serviceCount = count($serviceItems);
                 $colClass = $serviceCount <= 3 ? 4 : ($serviceCount <= 4 ? 3 : 4);
-                ?>
-                <?php for ($i = 1; $i < 7; $i++) {
-                    if(!option("basic_home.service{$i}_title")) continue;
-                    $sIcon  = (string) option("basic_home.service{$i}_icon");
-                    $sTitle = (string) option("basic_home.service{$i}_title");
-                    $sDesc  = trim(strip_tags((string) option("basic_home.service{$i}_content")));
+                foreach ($serviceItems as $sItem) {
+                    $sIcon  = (string) $sItem['icon'];
+                    $sTitle = (string) $sItem['title'];
+                    $sDesc  = (string) $sItem['content'];
                 ?>
                 <div class="col-lg-<?php echo $colClass; ?> col-md-6 col-sm-12 services-col">
                     <div class="service-card">
@@ -162,16 +201,16 @@ $pdListUrl = (string) ($featPd['listUrl'] ?? '');
     </section>
     <?php endif; ?>
 
-    <?php if (!empty($featPd['items'])): ?>
+    <?php if ($pdEnabled && !empty($featPd['items'])): ?>
     <section class="home-product-section">
         <div class="container">
             <div class="home-sec-head">
                 <div class="home-sec-head-left">
-                    <p class="home-eyebrow">FEATURED PRODUCTS</p>
-                    <h2 class="home-sec-h2">精选产品</h2>
+                    <?php if ($pdSubOpt !== ''): ?><p class="home-eyebrow"><?php echo htmlspecialchars($pdSubOpt, ENT_QUOTES); ?></p><?php endif; ?>
+                    <h2 class="home-sec-h2"><?php echo htmlspecialchars($pdTitleOpt, ENT_QUOTES); ?></h2>
                 </div>
-                <?php if ($pdListUrl !== ''): ?>
-                <a class="home-more-btn" href="<?php echo htmlspecialchars($pdListUrl, ENT_QUOTES); ?>">查看全部 <i class="fa fa-angle-right" aria-hidden="true"></i></a>
+                <?php if ($pdListUrl !== '' && $pdMoreText !== ''): ?>
+                <a class="home-more-btn" href="<?php echo htmlspecialchars($pdListUrl, ENT_QUOTES); ?>"><?php echo htmlspecialchars($pdMoreText, ENT_QUOTES); ?> <i class="fa fa-angle-right" aria-hidden="true"></i></a>
                 <?php endif; ?>
             </div>
             <div class="row pd-grid home-product-grid">
@@ -208,15 +247,17 @@ $pdListUrl = (string) ($featPd['listUrl'] ?? '');
     </section>
     <?php endif; ?>
 
-    <?php if(!empty($latestNews)): ?>
+    <?php if ($newsEnabled && !empty($latestNews)): ?>
     <section class="home-area home-news-section">
         <div class="container">
             <div class="home-sec-head">
                 <div class="home-sec-head-left">
-                    <p class="home-eyebrow">LATEST NEWS</p>
-                    <h2 class="home-sec-h2"><?php echo __t('front.latest_news', '最新动态'); ?></h2>
+                    <?php if ($newsSubOpt !== ''): ?><p class="home-eyebrow"><?php echo htmlspecialchars($newsSubOpt, ENT_QUOTES); ?></p><?php endif; ?>
+                    <h2 class="home-sec-h2"><?php echo htmlspecialchars($newsTitleOpt, ENT_QUOTES); ?></h2>
                 </div>
-                <a class="home-more-btn" href="<?php echo htmlspecialchars($newsListUrl, ENT_QUOTES); ?>">查看全部 <i class="fa fa-angle-right" aria-hidden="true"></i></a>
+                <?php if ($newsListUrl !== '' && $newsMoreText !== ''): ?>
+                <a class="home-more-btn" href="<?php echo htmlspecialchars($newsListUrl, ENT_QUOTES); ?>"><?php echo htmlspecialchars($newsMoreText, ENT_QUOTES); ?> <i class="fa fa-angle-right" aria-hidden="true"></i></a>
+                <?php endif; ?>
             </div>
             <div class="home_list home-news-grid">
                 <div class="row home-news-row">

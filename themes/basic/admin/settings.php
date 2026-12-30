@@ -20,14 +20,14 @@ if (!in_array($page, $allowedPages)) {
     $page = '_settings';
 }
 ?>
-<div class="row">
+<div class="row g-3">
     <!-- ========== 左侧侧边栏 ========== -->
-    <div class="col-md-3">
+    <div class="col-12 col-lg-3 col-xl-2">
         <?php include __DIR__ . '/_sidebar_settings.php'; ?>
     </div>
 
     <!-- ========== 右侧内容区 ========== -->
-    <div class="col-md-9">
+    <div class="col-12 col-lg-9 col-xl-10">
         <?php include __DIR__ . '/' . $page . '.php'; ?>
     </div>
 </div>

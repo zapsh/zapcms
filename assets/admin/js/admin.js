@@ -331,26 +331,54 @@ var Zap = {
         options = options || {};
         const f = $(options.form || '#zapForm');
         if(f.length === 0){ ZapToast.error('表单未找到，无法保存'); return; }
-        if(!f.valid()){ ZapToast.error(options.invalidMsg || '请修改错误项，重新提交'); return; }
+        // 防重复提交：请求未返回前忽略连续点击 / 重复快捷键
+        if(f.data('zapSaving')){ return; }
+        // 先把富文本最新内容同步回 textarea，再执行必填校验与序列化
+        f.find('textarea.summernote').each(function(){
+            const $ed = $(this);
+            if($ed.data('summernote')){ $ed.val($ed.summernote('code')); }
+        });
+        if(typeof f.valid === 'function' && !f.valid()){ ZapToast.error(options.invalidMsg || '请修改错误项，重新提交'); return; }
         if(typeof options.beforeSerialize === 'function'){ options.beforeSerialize(f); }
+        let serialized = '';
+        try {
+            serialized = f.serialize();
+        } finally {
+            if(typeof options.afterSerialize === 'function'){ options.afterSerialize(f); }
+        }
+        f.data('zapSaving', true).addClass('zap-saving');
+        const $submitBtns = f.find('[data-zap-save-btn]');
+        $submitBtns.prop('disabled', true);
         const l = Zap.loading(options.loadingMsg || '正在保存，请稍后');
-        const isNew = options.isNew === true;
+        // 依据隐藏 node_id 动态判断是否为新建：新建首次保存后 replaceState 到 edit/{id}，
+        // 再次保存应走修改而不是继续按“新建”处理
+        const nodeIdVal = parseInt(f.find('input[name="node_id"]').val(), 10) || 0;
+        const isNew = nodeIdVal > 0 ? false : (options.isNew !== false);
         $.ajax({
             // 实时取当前地址：新建成功后地址已被 replaceState 改成 edit/{id}，
             // 若用渲染时写死的地址，再次保存会又打回 add 从而重复创建
             url: window.location.href,
-            method:'post', data:f.serialize(), dataType:'json',
+            method:'post', data:serialized, dataType:'json',
             success:function(d){
                 if(d && d.code === 0){
                     Zap.applyNodeSaved(d, isNew);
                     if(typeof options.onSaved === 'function'){ options.onSaved(d, isNew); }
+                    $(document).trigger('zap:nodeSaved', [d, isNew, f]);
                     ZapToast.success(d.msg || '保存成功', {delay:1500});
                 }else{
                     ZapToast.error((d && d.msg) || '保存失败，请稍后重试');
                 }
             },
-            error:function(xhr){ ZapToast.error('保存失败：' + xhr.status); }
-        }).always(function(){ l.dispose(); });
+            error:function(xhr){
+                const msg = (xhr.responseJSON && xhr.responseJSON.msg) ? xhr.responseJSON.msg : ('保存失败：' + xhr.status);
+                ZapToast.error(msg);
+            }
+        }).always(function(){
+            f.data('zapSaving', false).removeClass('zap-saving');
+            $submitBtns.prop('disabled', false);
+            if(typeof options.complete === 'function'){ options.complete(); }
+            l.dispose();
+        });
     },
     /**
      * 保存成功后就地更新页面状态（saveNodeForm 内部调用，也可单独调用）
@@ -373,6 +401,15 @@ var Zap = {
         if(isNew && d.title){
             $('#zapPageTitle').text(d.title);
             $('.breadcrumb .breadcrumb-item.active').last().text(d.title);
+        }
+        if(d.title){
+            const t = String($('#node_title').val() || '').trim();
+            if(t){ $('.zap-editor-doc-title-text').first().text(t); }
+        }
+        const slugNow = String($('#node_slug').val() || '').trim();
+        if(slugNow){
+            const fullUrl = (window.ZapNodeSiteUrl || '') + slugNow + (window.ZapNodeSiteSuffix || '');
+            $('[data-zap-preview-url]').attr('href', fullUrl);
         }
     },
     formatTime:function(timestamp){
@@ -1673,6 +1710,9 @@ function ZapFaIcons(target,callback){
         initKeyboardNavigation() {
             document.addEventListener('keydown', (event) => {
                 const target = event.target;
+                if (!target || typeof target.closest !== 'function') {
+                    return;
+                }
                 if (target.closest('.nav, .navbar-nav, .dropdown-menu')) {
                     this.handleMenuNavigation(event);
                 }

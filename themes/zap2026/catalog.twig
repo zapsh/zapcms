@@ -1,44 +1,130 @@
 {% extends 'layout/default.twig' %}
 
 {% block content %}
+{% set catalogNode = pageState.node ?? {} %}
+{% set mime = catalogNode.mime_type|default('article') %}
+{% set style = listStyle|default('list') %}
+{% set isProductCatalog = ((catalogNode.node_type ?? '') in ['category', 'catalog']) and mime == 'product' %}
+{% set adv = isProductCatalog ? hook('mall_product_list', catalogNode.id ?? 0) : '' %}
+{% set items = apply_filters('zap2026_list_items', nodes|default([]), { mime: mime }) %}
+{% set total = page is not null ? page.total() : items|length %}
+{% set mixedMode = listMixedMode|default('image') %}
+{% set mixedFeature = listMixedFeature|default('on') %}
+
 {{ include('partials/_breadcrumb.twig') }}
-<div class="container">
-    <div class="row">
-        {{ include('partials/_sidebar.twig') }}
-        <div class="col-sm-9">
-            <div class="content-wrap">
-                {% set catalogNode = pageState.node ?? {} %}
-                {% set isProductCatalog = (catalogNode.node_type ?? '') == 'catalog' and (catalogNode.mime_type ?? '') == 'product' %}
-                {% set adv = isProductCatalog ? hook('mall_product_list', catalogNode.id ?? 0) : '' %}
-                {% if adv != '' %}
-                    {{ adv|raw }}
-                {% else %}
-                <div class="row">
-                    {% if nodes is empty %}
-                        <div class="col-sm-12"><p class="text-muted">{{ __t('front.no_content', '暂无内容') }}</p></div>
-                    {% else %}
-                        {% for node in nodes %}
-                            {% set imgW = node_config(node.node_type ?? 'article', 'list_image_width', 270) %}
-                            {% set imgH = node_config(node.node_type ?? 'article', 'list_image_height', 210) %}
-                            <div class="col-sm-4">
-                                <div class="post-content">
-                                    <a href="{{ node_url(node) }}" class="zap-list-img-link">
-                                        <img class="zap-list-img" src="{{ thumb(node.image, imgW, imgH) }}" alt="{{ node.title }}" loading="lazy" />
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            {{ include('partials/_list_header.twig', { title: catalogNode.title|default('栏目列表'), sub: catalogNode.description|default('')|striptags|trim, total: total }) }}
+
+            {% if adv != '' %}
+                <div class="z-mall-list">{{ adv|raw }}</div>
+            {% elseif items is empty %}
+                {{ include('partials/_empty.twig') }}
+            {% else %}
+                {% if style == 'list' %}
+                    <div class="z-panel z-text-list-panel">
+                        <ul class="z-text-list">
+                            {% for item in items %}
+                                <li>
+                                    <a href="{{ item.url|default(node_url(item)) }}">
+                                        <span class="z-tl-dot" aria-hidden="true"></span>
+                                        <span class="z-tl-title">{{ item.title }}</span>
+                                        {% if (item.is_top ?? 0) > 0 %}<span class="z-top-inline">{{ __t('front.is_top', '置顶') }}</span>{% endif %}
+                                        <span class="z-tl-date">{{ item.pub_time|date('Y-m-d') }} <i class="fa fa-angle-right"></i></span>
                                     </a>
-                                    <div class="content-wrap">
-                                        <h4><a href="{{ node_url(node) }}">{{ node.title }}</a></h4>
-                                        <ul class="list-inline post-meta">
-                                            <li><i class="fa fa-calendar"></i> {{ node.pub_time|date('Y-m-d') }}</li>
-                                        </ul>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                {% elseif style == 'list_image' %}
+                    <div class="z-row-list">
+                        {% for item in items %}
+                            {{ include('partials/_item_row.twig', { item: item }) }}
+                        {% endfor %}
+                    </div>
+
+                {% elseif style == 'list_multi_image' %}
+                    <div class="row g-4 z-wall-grid">
+                        {% for item in items %}
+                            <div class="col-12 col-sm-6">
+                                <div class="z-wall-card">
+                                    <a href="{{ item.url|default(node_url(item)) }}" class="z-wall-media">
+                                        {% if (item.coverSrc ?? '') != '' %}
+                                            <img src="{{ item.coverSrc }}" alt="{{ item.title }}" loading="lazy">
+                                        {% else %}
+                                            <span class="z-thumb-empty"><i class="fa fa-picture-o"></i></span>
+                                        {% endif %}
+                                    </a>
+                                    <div class="z-wall-body">
+                                        <h2 class="z-wall-title"><a href="{{ item.url|default(node_url(item)) }}">{{ item.title }}</a></h2>
+                                        <span class="z-wall-date"><i class="fa fa-calendar-o"></i> {{ item.pub_time|date('Y-m-d') }}</span>
                                     </div>
                                 </div>
                             </div>
                         {% endfor %}
+                    </div>
+
+                {% elseif style == 'mixed' %}
+                    {% set startIndex = 0 %}
+                    {% if mixedFeature == 'on' %}
+                        {% set featured = items|first %}
+                        <div class="z-mixed-feature">
+                            <a href="{{ featured.url|default(node_url(featured)) }}" class="z-mf-media">
+                                {% if (featured.coverSrc ?? '') != '' %}
+                                    <img src="{{ featured.coverSrc }}" alt="{{ featured.title }}">
+                                {% else %}
+                                    <span class="z-thumb-empty"><i class="fa fa-picture-o"></i></span>
+                                {% endif %}
+                                <span class="z-mf-tag">{{ __t('front.featured', '精选') }}</span>
+                            </a>
+                            <div class="z-mf-body">
+                                <div class="z-row-meta"><span><i class="fa fa-calendar-o"></i> {{ featured.pub_time|date('Y-m-d') }}</span>{% if (featured.hits ?? 0) > 0 %}<span><i class="fa fa-eye"></i> {{ featured.hits }}</span>{% endif %}</div>
+                                <h2 class="z-mf-title"><a href="{{ featured.url|default(node_url(featured)) }}">{{ featured.title }}</a></h2>
+                                <p class="z-mf-excerpt">{{ featured.summary }}</p>
+                                <a href="{{ featured.url|default(node_url(featured)) }}" class="z-btn-outline">{{ __t('front.read_more', '阅读全文') }} <i class="fa fa-arrow-right"></i></a>
+                            </div>
+                        </div>
+                        {% set startIndex = 1 %}
                     {% endif %}
-                </div>
-                {{ include('partials/_pagination.twig', { page: page ?? null }) }}
+                    {% if mixedMode == 'text' %}
+                        <div class="z-panel z-text-list-panel">
+                            <ul class="z-text-list">
+                                {% for item in items %}
+                                    {% if loop.index0 >= startIndex %}
+                                    <li><a href="{{ item.url|default(node_url(item)) }}"><span class="z-tl-dot"></span><span class="z-tl-title">{{ item.title }}</span><span class="z-tl-date">{{ item.pub_time|date('Y-m-d') }} <i class="fa fa-angle-right"></i></span></a></li>
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% else %}
+                        <div class="z-row-list">
+                            {% for item in items %}
+                                {% if loop.index0 >= startIndex %}
+                                    {{ include('partials/_item_row.twig', { item: item }) }}
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                {% else %}
+                    <div class="row g-4 z-card-grid">
+                        {% for item in items %}
+                            <div class="col-12 col-sm-6 col-lg-4 z-card-col">
+                                {{ include('partials/_item_card.twig', { item: item, isProduct: isProductCatalog or item.node_type == 'product' }) }}
+                            </div>
+                        {% endfor %}
+                    </div>
                 {% endif %}
-            </div>
+                {{ include('partials/_pagination.twig', { page: page ?? null }) }}
+            {% endif %}
         </div>
     </div>
 </div>

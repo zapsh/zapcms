@@ -140,7 +140,7 @@ $meta_show_header   = $meta_show_header ?? true;
                         <i class="fa fa-image me-1"></i>选择图片
                     </button>
                     <button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none lh-sm"
-                            onclick="$('#<?php echo e($metaId); ?>').val('');$('#<?php echo e($metaId); ?>_thumb').attr('src',$('#<?php echo e($metaId); ?>_thumb').data('empty-src'));">
+                            onclick="$('#<?php echo e($metaId); ?>').val('').trigger('change');$('#<?php echo e($metaId); ?>_thumb').attr('src',$('#<?php echo e($metaId); ?>_thumb').data('empty-src'));">
                         <i class="fa fa-trash-can me-1"></i>移除
                     </button>
                 </div>
@@ -156,8 +156,8 @@ $meta_show_header   = $meta_show_header ?? true;
                         data-zap-target="#<?php echo e($metaId); ?>">
                     <i class="fa fa-folder-open me-1"></i>选择文件
                 </button>
-                <button type="button" class="btn btn-outline-danger"
-                        onclick="$('#<?php echo e($metaId); ?>').val('');">
+                    <button type="button" class="btn btn-outline-danger"
+                            onclick="$('#<?php echo e($metaId); ?>').val('').trigger('change');">
                     <i class="fa fa-trash"></i>
                 </button>
             </div>

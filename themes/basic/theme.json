@@ -1,11 +1,12 @@
 {
     "name": "basic",
     "label": "默认主题",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "description": "Basic 是 ZAP CMS 内置的默认主题，蓝色科技风格，基于 Bootstrap 5 构建，适合企业官网、产品展示等场景。",
     "author": "ZAP CMS",
     "options": {
         "basic_home.slide": "",
+        "basic_home.service_enabled": "1",
         "basic_home.service_title": "服务项目",
         "basic_home.service_subtitle": "SERVICES",
         "basic_home.service1_icon": "fa fa-code",
@@ -26,7 +27,28 @@
         "basic_home.service6_icon": "fa fa-diamond",
         "basic_home.service6_title": "安全与隐私保护",
         "basic_home.service6_content": "",
-        "basic_home.about_us": ""
+        "basic_home.about_enabled": "1",
+        "basic_home.about_title": "关于我们",
+        "basic_home.about_subtitle": "ABOUT US",
+        "basic_home.about_image": "",
+        "basic_home.about_more_url": "",
+        "basic_home.about_us": "",
+        "basic_home.product_enabled": "1",
+        "basic_home.product_title": "精选产品",
+        "basic_home.product_subtitle": "FEATURED PRODUCTS",
+        "basic_home.product_limit": "4",
+        "basic_home.product_cid": "0",
+        "basic_home.product_orderby": "hits",
+        "basic_home.product_more_text": "查看全部",
+        "basic_home.product_more_url": "",
+        "basic_home.news_enabled": "1",
+        "basic_home.news_title": "最新动态",
+        "basic_home.news_subtitle": "LATEST NEWS",
+        "basic_home.news_limit": "4",
+        "basic_home.news_cid": "0",
+        "basic_home.news_orderby": "new",
+        "basic_home.news_more_text": "查看全部",
+        "basic_home.news_more_url": ""
     },
     "widget_areas": {
         "sidebar":"侧边栏"

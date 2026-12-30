@@ -1,0 +1,6 @@
+<div class="z-empty">
+    <div class="z-empty-icon"><i class="fa fa-folder-open-o"></i></div>
+    <p class="z-empty-title">{{ (tip ?? '') != '' ? tip : __t('front.no_content', '暂无内容') }}</p>
+    <p class="z-empty-desc">{{ __t('front.no_content_hint', '当前栏目暂时没有发布内容，您可以浏览其他栏目或返回首页。') }}</p>
+    <a href="{{ home_url() }}" class="z-btn-primary"><i class="fa fa-home"></i> {{ __t('front.back_home', '返回首页') }}</a>
+</div>

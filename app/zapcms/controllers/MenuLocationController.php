@@ -35,6 +35,9 @@ class MenuLocationController extends AdminController
             $menuId = (int) $data['menus'][0]['id'];
         }
         $data['current_menu'] = $menuId > 0 ? Menu::instance()->get($menuId) : null;
+        if (!$data['current_menu'] && !empty($data['menus'])) {
+            $data['current_menu'] = Menu::instance()->get((int) $data['menus'][0]['id']);
+        }
         if ($data['current_menu']) {
             $data += $this->prepareBuilderData((int) $data['current_menu']['id']);
         }
@@ -190,9 +193,13 @@ class MenuLocationController extends AdminController
             return;
         }
 
+        $rbac = app()->rbac;
+        $super = $rbac->isSuperAdmin();
         $data = $this->prepareBuilderData($menuId);
         $data['menu']       = $menu;
         $data['locations']  = MenuLocation::instance()->all();
+        $data['can_edit']   = $super || $rbac->check($this->permKey, 'edit');
+        $data['can_delete'] = $super || $rbac->check($this->permKey, 'delete');
         View::render('menu_location._builder', $data);
     }
 
@@ -256,12 +263,20 @@ class MenuLocationController extends AdminController
             Response::json(['code' => 1, 'msg' => '缺少菜单']);
             return;
         }
+        if (empty(Menu::instance()->get($menuId))) {
+            Response::json(['code' => 1, 'msg' => '菜单不存在']);
+            return;
+        }
 
         $existing = null;
         if ($id > 0) {
             $existing = MenuItem::instance()->get($id);
             if (empty($existing)) {
                 Response::json(['code' => 1, 'msg' => '菜单项不存在']);
+                return;
+            }
+            if ((int) ($existing['menu_id'] ?? 0) !== $menuId) {
+                Response::json(['code' => 1, 'msg' => '菜单项不属于当前菜单']);
                 return;
             }
         }
@@ -308,27 +323,40 @@ class MenuLocationController extends AdminController
         }
         if ($has('link_target')) {
             $v = trim((string) Request::post('link_target', ''));
-            $data['link_target'] = $v === '' ? null : $v;
+            $data['link_target'] = $v === '_blank' ? '_blank' : '_self';
         }
         if ($has('parent_id')) {
-            $data['parent_id'] = intval(Request::post('parent_id', 0));
+            $data['parent_id'] = max(0, intval(Request::post('parent_id', 0)));
+        } elseif ($id === 0) {
+            $data['parent_id'] = 0;
         }
         if ($has('sort_order')) {
             $data['sort_order'] = intval(Request::post('sort_order', 0));
+        } elseif ($id === 0) {
+            // 未显式指定排序值时追加到当前菜单末尾，避免与已有排序冲突
+            $maxSort = (int) (DB::table('menu_items')->where('menu_id', $menuId)->max('sort_order') ?: 0);
+            $data['sort_order'] = $maxSort + 1;
         }
         // mega-menu 富字段
         if ($has('icon'))         $data['icon'] = trim((string) Request::post('icon', ''));
         if ($has('image'))        $data['image'] = trim((string) Request::post('image', ''));
         if ($has('badge'))        $data['badge'] = trim((string) Request::post('badge', ''));
         if ($has('css_class'))    $data['css_class'] = trim((string) Request::post('css_class', ''));
-        if ($has('column_break')) $data['column_break'] = intval(Request::post('column_break', 0));
+        if ($has('column_break')) $data['column_break'] = !empty($post['column_break']) ? 1 : 0;
 
-        // 父级不可选为自身子树（防环）；仅当 parent_id 被修改时校验
-        if ($id > 0 && isset($data['parent_id']) && $data['parent_id'] > 0) {
-            $all = MenuItem::instance()->all($menuId);
-            if (isset(MenuItem::instance()->subtreeIds($all, $id)[$data['parent_id']])) {
-                Response::json(['code' => 1, 'msg' => '父级不能选择自身或其子项']);
+        // 父级必须属于同一菜单，且不可选为自身子树（防环）
+        if (isset($data['parent_id']) && $data['parent_id'] > 0) {
+            $parent = MenuItem::instance()->get($data['parent_id']);
+            if (empty($parent) || (int) ($parent['menu_id'] ?? 0) !== $menuId) {
+                Response::json(['code' => 1, 'msg' => '父级菜单项不属于当前菜单']);
                 return;
+            }
+            if ($id > 0) {
+                $all = MenuItem::instance()->all($menuId);
+                if (isset(MenuItem::instance()->subtreeIds($all, $id)[$data['parent_id']])) {
+                    Response::json(['code' => 1, 'msg' => '父级不能选择自身或其子项']);
+                    return;
+                }
             }
         }
 
@@ -387,6 +415,7 @@ class MenuLocationController extends AdminController
             return;
         }
         Menu::instance()->remove($id);
+        MenuItem::instance()->clearMenuCache();
         AdminLog::info(AdminLog::CATEGORY_SYSTEM, '删除菜单', "菜单：{$menu['title']}");
         Response::json(['code' => 0, 'msg' => '删除成功']);
     }
@@ -409,6 +438,7 @@ class MenuLocationController extends AdminController
             return;
         }
         MenuLocation::instance()->assignMenu($locationId, $menuId);
+        MenuItem::instance()->clearMenuCache();
         AdminLog::info(AdminLog::CATEGORY_SYSTEM, '菜单位置分配', "位置：{$loc['title']}");
         Response::json(['code' => 0, 'msg' => '分配已保存']);
     }

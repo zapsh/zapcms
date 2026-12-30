@@ -6,12 +6,20 @@
  * 保存类函数均以 window.__mlMenuId 提交。
  *
  * 依赖宿主页提供 jQuery / Bootstrap / ZapModal / ZapToast / Swal 全局对象。
+ * 注意：Zap.reload() 会重新执行本脚本，顶层只能用 var / function，
+ * document 级事件委托统一使用命名空间 + off().on()。
  */
 use zap\facades\Url;
 ?>
 <style>
 #menuLocationModal .modal-content { border: 0; border-radius: 1rem; }
 #menuLocationModal .modal-footer .btn { border-radius: 999px !important; padding-left: .95rem !important; padding-right: .95rem !important; }
+.mlm-tree-toggle {
+    border: 0; background: transparent; padding: 0; width: 16px; height: 24px; line-height: 24px;
+    font-size: .72rem; text-align: center; border-radius: .25rem; color: var(--bs-secondary-color);
+}
+.mlm-tree-toggle:hover { color: #0d6efd; background: rgba(13,110,253,.07); }
+.mlm-sel-cnt-text.is-selected { color: #0d6efd !important; font-weight: 600; }
 </style>
 <script>
     function escapeHtml(str) {
@@ -25,12 +33,61 @@ use zap\facades\Url;
     var mlSaveItemUrl = '<?php echo Url::action("MenuLocation@saveItem"); ?>';
     var mlmCatalogChildrenUrl = '<?php echo Url::action("Catalog@children"); ?>';
 
+    // ───────────────────── 自动保存状态指示（替代频繁弹出的居中 Toast） ─────────────────────
+    var mlSavePending = 0, mlSaveIdleTimer = null;
+
+    function mlSetSaveState(state, text) {
+        var $box = $('#mlAutoSaveStatus');
+        if (!$box.length) { return; }
+        $box.removeClass('is-saving is-saved is-error');
+        if (mlSaveIdleTimer) { clearTimeout(mlSaveIdleTimer); mlSaveIdleTimer = null; }
+        var icon = 'fa-circle-check', label = text || '修改项会自动保存';
+        if (state === 'saving') {
+            $box.addClass('is-saving');
+            icon = 'fa-circle-notch fa-spin';
+            label = text || '保存中…';
+        } else if (state === 'saved') {
+            $box.addClass('is-saved');
+            icon = 'fa-circle-check';
+            label = text || '已自动保存';
+            mlSaveIdleTimer = setTimeout(function () {
+                if (mlSavePending <= 0) { mlSetSaveState('idle'); }
+            }, 2500);
+        } else if (state === 'error') {
+            $box.addClass('is-error');
+            icon = 'fa-circle-exclamation';
+            label = text || '保存失败，请检查';
+        }
+        $box.html('<i class="fa ' + icon + '"></i><span>' + escapeHtml(label) + '</span>');
+    }
+
+    function mlPostItem(data, cb) {
+        mlSavePending++;
+        mlSetSaveState('saving');
+        var failed = false;
+        $.ajax({ url: mlSaveItemUrl, method: 'post', data: data, dataType: 'json' })
+            .done(function (res) {
+                if (!res || res.code !== 0) { failed = true; }
+                if (cb) { cb(res || {code: 1, msg: '响应异常'}); }
+            })
+            .fail(function (xhr) {
+                failed = true;
+                if (cb) { cb({code: 1, msg: (xhr && xhr.statusText) || '网络请求失败'}); }
+            })
+            .always(function () {
+                mlSavePending = Math.max(0, mlSavePending - 1);
+                if (mlSavePending === 0) {
+                    mlSetSaveState(failed ? 'error' : 'saved');
+                }
+            });
+    }
+
     // ───────────────────── 栏目目录树勾选  ─────────────────────
     function mlmCatalogNodeHtml(n, depth) {
         var toggle = n.has_children
-            ? '<a href="javascript:;" class="text-muted me-1 mlm-tree-toggle flex-shrink-0" data-id="' + n.id + '" style="text-decoration:none;width:14px;text-align:center;">' +
-              '<i class="fa fa-chevron-right"></i></a>'
-            : '<span class="d-inline-block me-1 flex-shrink-0" style="width:14px"></span>';
+            ? '<button type="button" class="mlm-tree-toggle me-1 flex-shrink-0" data-id="' + n.id + '" aria-expanded="false" aria-label="展开或收起子栏目">' +
+              '<i class="fa fa-chevron-right"></i></button>'
+            : '<span class="d-inline-block me-1 flex-shrink-0" style="width:16px;height:24px"></span>';
         return '<div class="list-group-item mlm-cat-node d-flex align-items-center" ' +
                'data-cat-id="' + n.id + '" data-depth="' + depth + '" ' +
                'style="padding-left:' + (8 + depth * 16) + 'px">' +
@@ -43,26 +100,27 @@ use zap\facades\Url;
 
     function mlmLoadCatalogTree() {
         $('#mlmTreeBack').addClass('d-none');
+        window.__mlmCatalogMode = 'tree';
         var box = $('#mlmRes_catalog');
         if (!box.length) { return; }
-        box.html('<div class="text-muted p-2">正在加载栏目目录…</div>');
+        box.html('<div class="text-muted p-2 mlm-empty-tip"><i class="fa fa-circle-notch fa-spin me-1"></i>正在加载栏目目录…</div>');
         $.getJSON(mlmCatalogChildrenUrl, {parent_id: 0}, function (res) {
-            if (res.code !== 0) { box.html('<div class="text-danger p-2">加载失败</div>'); return; }
+            if (res.code !== 0) { box.html('<div class="text-danger p-2 mlm-empty-tip">栏目加载失败</div>'); return; }
             var nodes = res.nodes || [];
             if (!nodes.length) {
-                box.html('<div class="text-muted p-2">暂无栏目，请先在「内容管理 › 栏目」中创建。</div>');
+                box.html('<div class="text-muted p-2 mlm-empty-tip">暂无栏目，请先在「内容管理 › 栏目」中创建。</div>');
+                mlmSyncSelectionUI();
                 return;
             }
             var h = '<div class="list-group list-group-flush">';
             nodes.forEach(function (n) { h += mlmCatalogNodeHtml(n, 0); });
             h += '</div>';
             box.html(h);
+            mlmSyncSelectionUI();
         });
     }
 
-    // 懒加载展开子栏目
-    // Zap.reload() 以 AJAX 替换内容并重新执行本脚本，document 级委托须先解绑再绑定，
-    // 否则每刷新一次就多一个处理器，一次点击会重复触发（如重复插入子级）
+    // 懒加载展开子栏目（防止并发重复请求；Zap.reload 重执行本脚本时先解绑）
     $(document).off('click.mlmTreeToggle', '.mlm-tree-toggle')
         .on('click.mlmTreeToggle', '.mlm-tree-toggle', function (e) {
         e.preventDefault();
@@ -77,32 +135,76 @@ use zap\facades\Url;
         }
         var ic = $a.find('i');
         if ($children.hasClass('mlm-loaded')) {
-            $children.toggleClass('d-none');
-            ic.toggleClass('fa-chevron-right fa-chevron-down');
+            var nowHidden = $children.toggleClass('d-none').hasClass('d-none');
+            ic.toggleClass('fa-chevron-right', nowHidden).toggleClass('fa-chevron-down', !nowHidden);
+            $a.attr('aria-expanded', nowHidden ? 'false' : 'true');
+            mlmSyncSelectionUI();
             return;
         }
-        $children.html('<div class="text-muted small py-1">加载中…</div>')
+        if ($children.data('loading')) { return; }
+        $children.data('loading', true);
+        $children.html('<div class="text-muted small py-1 px-2"><i class="fa fa-circle-notch fa-spin me-1"></i>加载中…</div>')
             .addClass('mlm-loaded').removeClass('d-none');
         ic.removeClass('fa-chevron-right').addClass('fa-chevron-down');
+        $a.attr('aria-expanded', 'true');
         $.getJSON(mlmCatalogChildrenUrl, {parent_id: id}, function (res) {
-            var nodes = res.nodes || [];
+            $children.data('loading', false);
+            var nodes = (res && res.nodes) || [];
             var h = '';
             nodes.forEach(function (n) { h += mlmCatalogNodeHtml(n, depth + 1); });
-            $children.html(h || '<div class="text-muted small py-1">无子栏目</div>');
+            $children.html(h || '<div class="text-muted small py-1 px-2">无子栏目</div>');
+        }).fail(function () {
+            $children.data('loading', false).html('<div class="text-danger small py-1 px-2">加载失败</div>');
         });
     });
 
-    // 全选（仅作用于栏目目录面板内可见的勾选框）
-    function mlmToggleAll(el) {
-        $('#mlmRes_catalog .mlm-chk').prop('checked', $(el).prop('checked'));
+    // 勾选状态同步：选中数量、按面板独立的添加按钮禁用/文案、栏目全选框三态
+    function mlmSyncSelectionUI() {
+        $('#mlmAccordion .accordion-item').each(function () {
+            var $item = $(this);
+            var cnt = $item.find('.mlm-chk:checked').length;
+            var $btn = $item.find('[data-mlm-add-btn]');
+            if ($btn.length) {
+                var base = $btn.attr('data-mlm-default') || '添加选中';
+                $btn.find('.mlm-add-label').text(cnt > 0 ? base + ' (' + cnt + ')' : base);
+                var locked = $btn.attr('data-mlm-locked') === '1';
+                $btn.prop('disabled', locked || cnt === 0);
+            }
+            $item.find('.mlm-sel-cnt-text').text('已选 ' + cnt + ' 项').toggleClass('is-selected', cnt > 0);
+        });
+
+        var $allBox = $('#mlmTreeAll');
+        if ($allBox.length) {
+            var $vis = $('#mlmRes_catalog .mlm-chk:visible');
+            var visLen = $vis.length;
+            var chkLen = $vis.filter(':checked').length;
+            $allBox.prop('checked', visLen > 0 && chkLen === visLen)
+                   .prop('indeterminate', chkLen > 0 && chkLen < visLen);
+        }
     }
 
-    // 构建器加载完成后初始化目录树与单页列表（统一入口，避免初始加载重复请求）
+    $(document).off('change.mlmChk', '.mlm-chk')
+        .on('change.mlmChk', '.mlm-chk', function () { mlmSyncSelectionUI(); });
+
+    // 全选（仅作用于栏目目录面板内当前可见展开的勾选框）
+    function mlmToggleAll(el) {
+        $('#mlmRes_catalog .mlm-chk:visible').prop('checked', $(el).prop('checked'));
+        mlmSyncSelectionUI();
+    }
+
+    // 记忆左栏手风琴当前展开项
+    $(document).off('shown.bs.collapse.mlmPanel', '#mlmAccordion .accordion-collapse')
+        .on('shown.bs.collapse.mlmPanel', '#mlmAccordion .accordion-collapse', function () {
+            try { sessionStorage.setItem('zap.mlmOpenPanel', this.id); } catch (e) {}
+        });
+
+    // 构建器初始加载（整页首次渲染 / 抽屉打开）
     function mlInitPanels(){
         if ($('#mlmRes_catalog').length) { mlmLoadCatalogTree(); }
-        if ($('#mlmRes_page').length && $('#mlmRes_page').find('.mlm-chk, .list-group-item').length === 0) {
+        if ($('#mlmRes_page').length) {
             mlmSearch('page');
         }
+        mlmSyncSelectionUI();
     }
 
     $(function () { mlInitPanels(); });
@@ -146,7 +248,7 @@ use zap\facades\Url;
                 return;
             }
             m.hide();
-            ZapToast.alert(data.msg,{bgColor:bgSuccess,position:Toast_Pos_Center});
+            ZapToast.alert(data.msg,{bgColor:bgSuccess});
             mlReloadLocations();
         }).fail(function(xhr){
             Swal.fire({icon:'error',title:'保存失败',text:xhr.statusText || '网络错误'});
@@ -169,11 +271,12 @@ use zap\facades\Url;
             $.ajax({
                 url:'<?php echo Url::action("MenuLocation@remove"); ?>',
                 method:'post',
-                data:{id:id},
-                success:function (data){
-                    ZapToast.alert(data.msg,{bgColor:data.code===0?bgSuccess:bgDanger,position:Toast_Pos_Center});
-                    if(data.code===0){ mlReloadLocations(); }
-                }
+                data:{id:id}
+            }).done(function (data){
+                ZapToast.alert(data.msg,{bgColor:data.code===0?bgSuccess:bgDanger});
+                if(data.code===0){ mlReloadLocations(); }
+            }).fail(function(){
+                ZapToast.alert('删除请求失败',{bgColor:bgDanger});
             });
         });
     }
@@ -185,7 +288,7 @@ use zap\facades\Url;
             });
         }
         if ($('#mlLocationsTable').length) {
-            mlSwitchTab('locations', true);
+            mlSwitchTab('locations'); // 非静默：同步 tab=locations 到 URL，刷新后仍停留在「管理位置」
             Zap.reload();
         }
     }
@@ -208,18 +311,105 @@ use zap\facades\Url;
 
     function mlOpenBuilder(keyOrId){
         $.get(mlBuilderUrl, mlBuilderParams(keyOrId), function (html){
+            if (typeof html !== 'string') {
+                Swal.fire({icon:'error',title:'加载失败',text:(html && html.msg) || '菜单不存在'});
+                return;
+            }
             $('#menuLocationDrawerBody').html(html);
             mlInitPanels();
         });
     }
 
-    // 整页（外观 > 菜单）加载编辑器（注意：$.load 传对象会发 POST，这里必须用 GET）
-    function mlLoadEditor(menuId){
-        window.__mlMenuId = parseInt(menuId, 10) || 0;
-        $('#mlMenuSelect').val(String(window.__mlMenuId));
-        $.get(mlBuilderUrl, {menu_id: window.__mlMenuId}, function (html){
+    // 捕获左栏手风琴与搜索状态，避免右侧构建器重载时左栏被重置
+    function mlCaptureLeftState() {
+        if (!$('#menuEditor .mlm-panel').length && !$('#menuLocationDrawerBody .mlm-panel').length) {
+            return null;
+        }
+        var openId = '';
+        $('#mlmAccordion .accordion-collapse.show').each(function () { openId = this.id; return false; });
+        if (!openId) {
+            try { openId = sessionStorage.getItem('zap.mlmOpenPanel') || ''; } catch (e) {}
+        }
+        if (!openId || $('#' + openId).length === 0) { openId = 'mlmBoxCatalog'; }
+        return {
+            openId: openId,
+            catalogMode: window.__mlmCatalogMode || 'tree',
+            kwCatalog: String($('#mlmKw_catalog').val() || ''),
+            kwNode: String($('#mlmKw_node').val() || ''),
+            kwPage: String($('#mlmKw_page').val() || ''),
+            nodeLoaded: $('#mlmRes_node .mlm-chk').length > 0
+        };
+    }
+
+    function mlApplyLeftState(st) {
+        if (!st) { mlInitPanels(); return; }
+
+        // 直接切换 collapse/show 类名，无 Bootstrap 折叠动画闪烁
+        $('#mlmAccordion .accordion-collapse').removeClass('show').css('height', '');
+        $('#mlmAccordion .accordion-button').addClass('collapsed').attr('aria-expanded', 'false');
+        var $target = $('#' + st.openId);
+        if ($target.length) {
+            $target.addClass('show');
+            $('#mlmAccordion .accordion-button[data-bs-target="#' + st.openId + '"]')
+                .removeClass('collapsed').attr('aria-expanded', 'true');
+        }
+
+        $('#mlmKw_catalog').val(st.kwCatalog);
+        $('#mlmKw_node').val(st.kwNode);
+        $('#mlmKw_page').val(st.kwPage);
+        window.__mlmCatalogMode = st.catalogMode || 'tree';
+
+        if (window.__mlmCatalogMode === 'search') {
+            mlmSearch('catalog');
+        } else {
+            mlmLoadCatalogTree();
+        }
+        if (st.kwNode !== '' || st.nodeLoaded || st.openId === 'mlmBoxNode') {
+            mlmSearch('node');
+        }
+        mlmSearch('page'); // 始终保证单页面板有初始列表，且复用已恢复的关键词
+        mlmSyncSelectionUI();
+    }
+
+    function mlSyncUrlMenuId(menuId) {
+        // 仅整页同步 menu_id，抽屉内不改浏览器地址
+        if (!$('#mlMenuSelect').length) { return; }
+        if (window.history && history.replaceState) {
+            try {
+                var u = new URL(window.location.href);
+                u.searchParams.set('menu_id', menuId);
+                u.searchParams.set('tab', 'edit');
+                history.replaceState(null, '', u.toString());
+            } catch (e) {}
+        }
+    }
+
+    // 整页加载编辑器（注意：$.load 传对象会发 POST，这里必须用 GET）
+    function mlLoadEditor(menuId, opts){
+        opts = opts || {};
+        menuId = parseInt(menuId, 10) || window.__mlMenuId || 0;
+        window.__mlMenuId = menuId;
+        $('#mlMenuSelect').val(String(menuId));
+
+        var st = opts.preserveLeft === false ? null : mlCaptureLeftState();
+        $.get(mlBuilderUrl, {menu_id: menuId}).done(function (html){
+            if (typeof html !== 'string') {
+                Swal.fire({icon:'error',title:'加载失败',text:(html && html.msg) || '菜单不存在'});
+                return;
+            }
+            window.__mlMenuId = menuId;
             $('#menuEditor').html(html);
-            mlInitPanels();
+            window.__mlMenuId = menuId;
+            $('#mlMenuSelect').val(String(menuId));
+            mlApplyLeftState(st);
+            mlSyncUrlMenuId(menuId);
+            if (opts.clearCustom) {
+                $('#mlmCustomUrl').val('').trigger('focus');
+                $('#mlmCustomLabel').val('');
+            }
+            if (typeof opts.doneCallback === 'function') { opts.doneCallback(); }
+        }).fail(function (xhr) {
+            Swal.fire({icon:'error',title:'加载失败',text:(xhr && xhr.statusText) || '网络错误'});
         });
     }
 
@@ -233,28 +423,78 @@ use zap\facades\Url;
     }
 
     function mlSaveTitle(id, val){
-        $.post(mlSaveItemUrl, {id:id, menu_id:window.__mlMenuId, title:val}, function (data){
-            if(data.code !== 0){ Swal.fire({icon:'error',title:'保存失败',text:data.msg}); }
-        }, 'json');
+        val = String(val === undefined || val === null ? '' : val);
+        var $row = $('#miList .mi-item[data-id="' + id + '"]');
+        var origTitle = ($row.attr('data-orig-title') || '').trim();
+        mlPostItem({id:id, menu_id:window.__mlMenuId, title:val}, function (res){
+            if (res.code === 0) {
+                var shown = $.trim(val) !== '' ? $.trim(val) : (origTitle !== '' ? origTitle : '(未命名)');
+                $row.find('.mi-bar-title').text(shown);
+            } else {
+                Swal.fire({icon:'error',title:'标签保存失败',text:res.msg});
+            }
+        });
     }
 
     // 展开/折叠菜单项编辑面板（WordPress 式 ▼ 切换）
+    function mlSyncExpandAllBtn() {
+        var $btn = $('.ml-expand-all');
+        if (!$btn.length) { return; }
+        var $panels = $('#miList .mi-meta-panel');
+        var allOpen = $panels.length > 0 && $panels.filter(':not(.d-none)').length === $panels.length;
+        $btn.html(allOpen ? '<i class="fa fa-angles-up me-1"></i>全部收起' : '<i class="fa fa-angles-down me-1"></i>全部展开');
+    }
+
+    function mlToggleAllItems(btn){
+        var $panels = $('#miList .mi-meta-panel');
+        if (!$panels.length) { return; }
+        var allOpen = $panels.filter(':not(.d-none)').length === $panels.length;
+        if (allOpen) {
+            $panels.addClass('d-none');
+            $('#miList .mi-item').removeClass('is-open');
+            $('#miList .mi-toggle i').removeClass('fa-chevron-up').addClass('fa-chevron-down');
+        } else {
+            $panels.removeClass('d-none');
+            $('#miList .mi-item').addClass('is-open');
+            $('#miList .mi-toggle i').removeClass('fa-chevron-down').addClass('fa-chevron-up');
+        }
+        mlSyncExpandAllBtn();
+    }
+
     $(document).off('click.miToggle', '.mi-toggle')
         .on('click.miToggle', '.mi-toggle', function (e){
         e.preventDefault();
-        var $panel = $(this).closest('.mi-item').find('.mi-meta-panel');
-        $panel.toggleClass('d-none');
-        $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up');
+        var $item = $(this).closest('.mi-item');
+        var nowOpen = $item.find('.mi-meta-panel').toggleClass('d-none').hasClass('d-none') === false;
+        $(this).find('i').toggleClass('fa-chevron-down', !nowOpen).toggleClass('fa-chevron-up', nowOpen);
+        $item.toggleClass('is-open', nowOpen);
+        mlSyncExpandAllBtn();
     });
 
-    // 菜单项 mega 字段异步保存（只提交单个字段）
+    // 菜单项字段异步保存（只提交单个字段，状态栏轻量提示不打断操作）
     function mlSaveMeta(id, field, val){
         var d = {id:id, menu_id:window.__mlMenuId};
         d[field] = val;
-        $.post(mlSaveItemUrl, d, function (res){
-            if(res.code === 0){ ZapToast.alert('已保存',{bgColor:bgSuccess,position:Toast_Pos_Center}); }
-            else { Swal.fire({icon:'error',title:'保存失败',text:res.msg}); }
-        }, 'json');
+        mlPostItem(d, function (res){
+            if (res.code !== 0) {
+                Swal.fire({icon:'error',title:'保存失败',text:res.msg});
+                return;
+            }
+            var $item = $('#miList .mi-item[data-id="' + id + '"]');
+            if (field === 'link_target') {
+                $item.find('.mi-target-icon').toggleClass('d-none', val !== '_blank');
+            } else if (field === 'badge') {
+                var txt = $.trim(String(val || ''));
+                var $badge = $item.find('.mi-badge-preview');
+                if (txt === '') {
+                    $badge.remove();
+                } else if ($badge.length) {
+                    $badge.text(txt);
+                } else {
+                    $item.find('.mi-bar-title').after('<span class="mi-badge-preview">' + escapeHtml(txt) + '</span>');
+                }
+            }
+        });
     }
 
     function mlRemoveItem(id){
@@ -266,18 +506,20 @@ use zap\facades\Url;
         }).then(function (result){
             if(!result.isConfirmed) return;
             $.post('<?php echo Url::action("MenuLocation@removeItem"); ?>', {id:id}, function (data){
-                ZapToast.alert(data.msg,{bgColor:data.code===0?bgSuccess:bgDanger,position:Toast_Pos_Center});
+                ZapToast.alert(data.msg,{bgColor:data.code===0?bgSuccess:bgDanger});
                 if(data.code === 0){ mlReloadBuilder(); }
-            }, 'json');
+            }, 'json').fail(function(){
+                ZapToast.alert('删除请求失败',{bgColor:bgDanger});
+            });
         });
     }
 
     // 重新加载当前构建器（抽屉 / 整页自适应）
-    function mlReloadBuilder(){
+    function mlReloadBuilder(opts){
         if ($('#menuLocationDrawerBody').length && $('#menuLocationDrawer').hasClass('show')) {
             mlOpenBuilder(window.__mlMenuId);
         } else if (window.__mlMenuId) {
-            mlLoadEditor(window.__mlMenuId);
+            mlLoadEditor(window.__mlMenuId, opts || {preserveLeft: true});
         }
     }
 
@@ -458,9 +700,6 @@ use zap\facades\Url;
             mode = 'child'; level = tLevel + 1;
         }
 
-        // 插入锚点：before → 目标之前；after → 目标子树之后（跳过比落点层级更深的行）；
-        // child → 目标子树之后（深一级）。锚点决定占位框位置、层级只决定缩进
-        // → 横向移动只改缩进不动位置，从机制上消除占位框跳动
         var $anchor;
         if (mode === 'before') {
             $anchor = $target;
@@ -492,7 +731,6 @@ use zap\facades\Url;
         if (miGhost) { miGhost.remove(); miGhost = null; }
         miClearDropMarks();
         if (!miSrc) { cleanupMi(); return; }
-        // 仅点击手柄、从未起拽 → 原条目没动过，直接复位状态即可
         if (!miStarted) {
             miSrc.removeClass('mi-dragging-src');
             if (miPlaceholder) { miPlaceholder.remove(); }
@@ -504,7 +742,6 @@ use zap\facades\Url;
         var dragId = parseInt($src.data('id'), 10);
         var newPid = 0;
 
-        // 锚点落在被拖条目自己的子树里 → 整块搬过去仍是原顺序（原地不动），静默忽略
         var selfDrop = miDropAnchor && miDropAnchor.length
             && miDropAnchor[0] !== $src[0] && miInSubtree(dragId, miDropAnchor[0]);
         if (selfDrop) {
@@ -514,12 +751,10 @@ use zap\facades\Url;
         } else if (miDropMode === 'before' && miDropTarget && miDropTarget.length) {
             newPid = parseInt(miDropTarget.attr('data-parent'), 10) || 0;
         } else if (miDropMode === 'after' && miPlaceholder && miPlaceholder.length) {
-            // after：父菜单由占位框层级向上推导（缩进浅一级的最近前项；层级 0 = 顶级）
             newPid = miParentAtLevel(miPlaceholder, miDropLevel, dragId);
         }
 
         $src.attr('data-parent', newPid);
-        // 整棵子树作为一块搬到占位框位置（父菜单挪动时子菜单跟随，父子永不拆散）
         var $block = miSubtreeRows($src);
         miPlaceholder.after($block);
         $src.removeClass('mi-dragging-src');
@@ -544,10 +779,18 @@ use zap\facades\Url;
                 sort_order: idx
             });
         });
+        mlSetSaveState('saving', '正在保存排序…');
         $.post('<?php echo Url::action("MenuLocation@reorderItems"); ?>', {items:items}, function (data){
-            if(data.code === 0){ mlReloadBuilder(); }
-            else { Swal.fire({icon:'error',title:'保存失败',text:data.msg}); }
+            if(data.code === 0){
+                mlSetSaveState('saved', '排序已保存');
+                mlReloadBuilder({preserveLeft: true});
+            }
+            else {
+                mlSetSaveState('error', '排序保存失败');
+                Swal.fire({icon:'error',title:'保存失败',text:data.msg});
+            }
         }, 'json').fail(function (xhr){
+            mlSetSaveState('error', '排序保存失败');
             Swal.fire({icon:'error',title:'保存失败',text:xhr.statusText || '请求失败'});
         });
     }
@@ -556,74 +799,125 @@ use zap\facades\Url;
     function mlmSearch(kind, sub){
         sub = sub || '';
         var suffix = sub ? '_' + sub : '';
-        var kw = $('#mlmKw_' + kind + suffix).val().trim();
+        var kw = String($('#mlmKw_' + kind + suffix).val() || '').trim();
         var box = $('#mlmRes_' + kind + suffix);
-        box.html('<div class="text-muted p-2">搜索中…</div>');
+        if (!box.length) { return; }
+        box.html('<div class="text-muted p-2 mlm-empty-tip"><i class="fa fa-circle-notch fa-spin me-1"></i>正在加载…</div>');
         var params = {keyword:kw, limit:30};
-        // sub：catalog 面板按内容模型过滤栏目；内容/单页面板按 node_type 过滤节点（如 page）
         if (sub) { params.node_type = sub; }
-        // 单页面板固定只看 node_type=page（栏目 + 节点），初始加载也生效
         else if (kind === 'page') { params.node_type = 'page'; }
         $.getJSON('<?php echo Url::action("Catalog@searchLinkTarget"); ?>', params, function (resp){
-            if(resp.code !== 0){ box.html('<div class="text-danger p-2">搜索失败</div>'); return; }
+            if(!resp || resp.code !== 0){ box.html('<div class="text-danger p-2 mlm-empty-tip">查询失败，请稍后重试</div>'); return; }
             var lists;
             if (kind === 'page') {
-                // 单页 = node_type=page 的栏目（常见）+ node_type=page 的节点（若有）
                 lists = (resp.catalogs||[]).concat(resp.nodes||[]);
             } else {
                 lists = kind === 'node' ? (resp.nodes||[]) : (resp.catalogs||[]);
             }
-            if(lists.length === 0){ box.html('<div class="text-muted p-2">没有匹配</div>'); return; }
+            if (kind === 'catalog') {
+                $('#mlmTreeBack').removeClass('d-none');
+                window.__mlmCatalogMode = 'search';
+            }
+            if(lists.length === 0){
+                var emptyMsg = kw !== '' ? '没有找到匹配的内容' : (kind === 'page' ? '暂无可添加的单页' : '暂无结果');
+                box.html('<div class="text-muted p-2 mlm-empty-tip">' + escapeHtml(emptyMsg) + '</div>');
+                mlmSyncSelectionUI();
+                return;
+            }
             var h = '<div class="list-group list-group-flush">';
             lists.forEach(function (item){
-                var t = item.kind || kind;                          // catalog → 菜单项 item_type=catalog
-                h += '<label class="list-group-item d-flex align-items-center" style="cursor:pointer">' +
-                     '<input class="form-check-input me-2 mlm-chk" type="checkbox" data-type="' + t + '" data-id="' + item.id + '">' +
-                     '<span class="text-truncate">' + escapeHtml(item.path_label || item.title) +
-                     ' <span class="text-muted">#' + item.id + '</span></span></label>';
+                var t = item.kind || (kind === 'node' ? 'node' : 'catalog');
+                h += '<label class="list-group-item d-flex align-items-center gap-2 mb-0" style="cursor:pointer">' +
+                     '<input class="form-check-input mlm-chk flex-shrink-0" type="checkbox" data-type="' + escapeHtml(t) + '" data-id="' + parseInt(item.id, 10) + '">' +
+                     '<span class="text-truncate flex-grow-1">' + escapeHtml(item.path_label || item.title) + '</span>' +
+                     '<span class="ml-code flex-shrink-0">#' + parseInt(item.id, 10) + '</span></label>';
             });
             h += '</div>';
             box.html(h);
-            // 栏目搜索后提供返回目录树的入口
-            if (kind === 'catalog') { $('#mlmTreeBack').removeClass('d-none'); }
+            mlmSyncSelectionUI();
         });
     }
 
-    function mlmAddSelected(){
-        var sel = $('.mlm-chk:checked');
+    // 仅收集当前所在面板（未传按钮时退化为当前展开面板）内的勾选项，避免隐藏面板残留勾选混入
+    function mlmAddSelected(btn){
+        var $scope = btn ? $(btn).closest('.accordion-item') : $('.accordion-collapse.show');
+        var sel = $scope.find('.mlm-chk:checked');
         if(!sel.length){ Swal.fire({icon:'info',title:'请先勾选要添加的项'}); return; }
         var arr = [];
-        sel.each(function (){ arr.push({ item_type:$(this).data('type'), ref_id:$(this).data('id') }); });
-        mlmAddMany(arr);
+        sel.each(function (){ arr.push({ item_type:String($(this).data('type')), ref_id:parseInt($(this).data('id'), 10) }); });
+        mlmAddMany(arr, {btn: btn || null});
     }
 
     function mlmAddCustom(){
-        var url = $('#mlmCustomUrl').val().trim();
-        if(!url){ Swal.fire({icon:'warning',title:'请填写链接地址'}); return; }
+        var url = $.trim($('#mlmCustomUrl').val() || '');
+        if(!url){ Swal.fire({icon:'warning',title:'请填写链接地址'}); $('#mlmCustomUrl').trigger('focus'); return; }
         mlmAddMany([{
             item_type:   'custom_link',
             url:         url,
-            title:       $('#mlmCustomLabel').val().trim() || null,
+            title:       $.trim($('#mlmCustomLabel').val() || '') || null,
             link_target: $('#mlmLinkTarget').val() || '_self'
-        }]);
+        }], {isCustom: true});
     }
 
-    function mlmAddMany(arr){
-        var pending = arr.length, done = 0, failed = false;
-        arr.forEach(function (a){
-            var data = { menu_id:window.__mlMenuId, item_type:a.item_type, sort_order: $('#miList .mi-item').length + 1 };
-            if(a.item_type === 'custom_link'){ data.url = a.url; }
-            else { data.ref_id = a.ref_id; }
-            if(a.title !== undefined){ data.title = a.title || null; }
-            if(a.link_target){ data.link_target = a.link_target; }
-            $.post(mlSaveItemUrl, data, function (res){
-                if(res.code !== 0){ failed = true; return; }
-                done++;
-                if(done >= pending){
-                    if(!failed){ mlReloadBuilder(); }
-                    else { Swal.fire({icon:'warning',title:'部分添加失败'}); }
-                }
-            }, 'json');
+    // 串行提交保证顺序与 sort_order 确定；新项排在现有顶级项末尾；失败计数始终准确
+    function mlmAddMany(arr, opts){
+        opts = opts || {};
+        if (!arr.length) { return; }
+
+        var maxTopSort = 0;
+        $('#miList .mi-item').each(function (){
+            var pid = parseInt($(this).attr('data-parent'), 10) || 0;
+            var so = parseInt($(this).attr('data-sort'), 10) || 0;
+            if (pid === 0 && so > maxTopSort) { maxTopSort = so; }
+        });
+        var fallbackBase = $('#miList .mi-item').length;
+        var baseSort = maxTopSort > 0 ? maxTopSort : fallbackBase;
+
+        var menuId = window.__mlMenuId;
+        if (!menuId) { Swal.fire({icon:'warning',title:'请先选择菜单'}); return; }
+
+        var okCount = 0, failCount = 0, lastError = '';
+        mlSetSaveState('saving', '正在添加 ' + arr.length + ' 项…');
+
+        var chain = Promise.resolve();
+        arr.forEach(function (a, idx){
+            chain = chain.then(function (){
+                var data = {
+                    menu_id: menuId,
+                    item_type: a.item_type,
+                    sort_order: baseSort + idx + 1
+                };
+                if (a.item_type === 'custom_link') { data.url = a.url; }
+                else { data.ref_id = a.ref_id; }
+                if (a.title !== undefined) { data.title = a.title || null; }
+                if (a.link_target) { data.link_target = a.link_target; }
+
+                return new Promise(function (resolve){
+                    $.ajax({url: mlSaveItemUrl, method: 'post', data: data, dataType: 'json'})
+                        .done(function (res){
+                            if (res && res.code === 0) { okCount++; }
+                            else { failCount++; lastError = (res && res.msg) || ''; }
+                            resolve();
+                        })
+                        .fail(function (){ failCount++; resolve(); });
+                });
+            });
+        });
+
+        chain.then(function (){
+            if (failCount > 0) {
+                mlSetSaveState('error', '部分添加失败');
+                Swal.fire({
+                    icon: okCount > 0 ? 'warning' : 'error',
+                    title: okCount > 0 ? '部分添加失败' : '添加失败',
+                    text: '成功添加 ' + okCount + ' 项，失败 ' + failCount + ' 项' + (lastError ? '（' + lastError + '）' : '')
+                });
+            } else {
+                mlSetSaveState('saved', '已添加 ' + okCount + ' 项');
+            }
+            if (okCount > 0) {
+                mlReloadBuilder({preserveLeft: true, clearCustom: !!opts.isCustom});
+            }
         });
     }
 
@@ -648,12 +942,12 @@ use zap\facades\Url;
         }
     }
 
-    // 从「菜单列表」进入编辑
+    // 从「菜单列表」或顶部下拉进入编辑
     function mlEditMenu(id){
         id = parseInt(id, 10) || 0;
         if (id <= 0) { return; }
         mlSwitchTab('edit');
-        mlLoadEditor(id);
+        mlLoadEditor(id, {preserveLeft: true});
     }
 
     function mlCreateMenu(){
@@ -674,18 +968,38 @@ use zap\facades\Url;
             $.post('<?php echo Url::action("MenuLocation@saveMenu"); ?>', {title:title}, function (res){
                 if(res.code === 0){ window.location.href = '<?php echo Url::action("MenuLocation"); ?>' + '?menu_id=' + res.menu_id + '&tab=edit'; }
                 else { Swal.fire({icon:'error',title:'创建失败',text:res.msg}); }
-            }, 'json');
+            }, 'json').fail(function(){
+                Swal.fire({icon:'error',title:'创建失败',text:'网络错误'});
+            });
         });
     }
 
     function mlSaveMenuTitle(id){
+        id = parseInt(id, 10) || window.__mlMenuId;
         var title = $.trim($('#mlMenuTitle').val() || '');
-        if(!title){ Swal.fire({icon:'warning',title:'请填写菜单名称'}); return; }
+        if(!title){ Swal.fire({icon:'warning',title:'请填写菜单名称'}); $('#mlMenuTitle').trigger('focus'); return; }
+        mlSetSaveState('saving', '正在保存菜单名称…');
         $.post('<?php echo Url::action("MenuLocation@saveMenu"); ?>', {id:id, title:title}, function (res){
-            if(res.code === 0){ ZapToast.alert('菜单已保存',{bgColor:bgSuccess,position:Toast_Pos_Center}); }
-            else { Swal.fire({icon:'error',title:'保存失败',text:res.msg}); }
-        }, 'json');
+            if(res.code === 0){
+                $('#mlMenuTitle').val(title);
+                $('#mlMenuSelect option[value="' + id + '"]').text(title + '（#' + id + '）');
+                mlSetSaveState('saved', '菜单名称已保存');
+            }
+            else {
+                mlSetSaveState('error', '名称保存失败');
+                Swal.fire({icon:'error',title:'保存失败',text:res.msg});
+            }
+        }, 'json').fail(function(){
+            mlSetSaveState('error', '名称保存失败');
+            Swal.fire({icon:'error',title:'保存失败',text:'网络错误'});
+        });
     }
+
+    // 菜单名称输入框回车快捷保存（Zap.reload 重执行时先解绑）
+    $(document).off('keydown.mlMenuTitle', '#mlMenuTitle')
+        .on('keydown.mlMenuTitle', '#mlMenuTitle', function (e){
+            if (e.key === 'Enter') { e.preventDefault(); mlSaveMenuTitle(window.__mlMenuId); }
+        });
 
     function mlDeleteMenu(id){
         Swal.fire({
@@ -698,14 +1012,35 @@ use zap\facades\Url;
             $.post('<?php echo Url::action("MenuLocation@deleteMenu"); ?>', {id:id}, function (res){
                 if(res.code === 0){ window.location.href = '<?php echo Url::action("MenuLocation"); ?>'; }
                 else { Swal.fire({icon:'error',title:'删除失败',text:res.msg}); }
-            }, 'json');
+            }, 'json').fail(function(){
+                Swal.fire({icon:'error',title:'删除失败',text:'网络错误'});
+            });
         });
     }
 
     function mlAssign(locationId, selectEl){
-        var menuId = parseInt($(selectEl).val(), 10) || 0;
+        var $sel = $(selectEl);
+        var prev = $sel.attr('data-prev');
+        if (prev === undefined) { prev = $sel.val(); }
+        var menuId = parseInt($sel.val(), 10) || 0;
+        $sel.prop('disabled', true);
         $.post('<?php echo Url::action("MenuLocation@assign"); ?>', {location_id:locationId, menu_id:menuId}, function (res){
-            ZapToast.alert(res.msg,{bgColor:res.code===0?bgSuccess:bgDanger,position:Toast_Pos_Center});
-        }, 'json');
+            if (res && res.code === 0) {
+                $sel.attr('data-prev', String(menuId));
+                ZapToast.alert(res.msg || '分配已保存', {bgColor:bgSuccess});
+                if ($('#mlCardWrap').length) {
+                    mlSwitchTab('locations');
+                    Zap.reload(); // 同步刷新「菜单列表」中的位置徽标与构建器头部位置标签
+                }
+            } else {
+                $sel.val(String(prev));
+                Swal.fire({icon:'error',title:'分配失败',text:(res && res.msg) || '保存失败'});
+            }
+        }, 'json').fail(function(){
+            $sel.val(String(prev));
+            Swal.fire({icon:'error',title:'分配失败',text:'网络错误'});
+        }).always(function(){
+            $sel.prop('disabled', false);
+        });
     }
 </script>

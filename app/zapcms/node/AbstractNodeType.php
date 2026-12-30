@@ -243,27 +243,35 @@ class AbstractNodeType
         }
 
         if(Request::isPost()){
-            $node = Request::post('node');
+            $node = Request::post('node', []);
+            if (!is_array($node)) {
+                $node = [];
+            }
             // 模型专用入口编辑时锁定内容模型，防止请求改写成其它模型
             if ($this->nodeType !== 'default') {
                 $node['node_type'] = $this->nodeType;
             }
+            $origRow = (array) DB::table('node')->select('author_id,node_type,mime_type')->where('id', $id)->first();
             // 所有者（author_id）是创建者，编辑时禁止被表单/请求改写，固定为原值
-            if ($id > 0) {
-                $origAuthor = DB::table('node')->select('author_id')->where('id', $id)->fetchColumn();
-                if ($origAuthor !== null) {
-                    $node['author_id'] = (int) $origAuthor;
-                }
+            if (isset($origRow['author_id'])) {
+                $node['author_id'] = (int) $origRow['author_id'];
             }
-            $catalogArray = Request::post('catalog',[]);
+            $modelType = $this->nodeType !== 'default'
+                ? (string) $this->nodeType
+                : (string) ($origRow['node_type'] ?? '');
+            if ($modelType === 'category') {
+                $modelType = (string) ($origRow['mime_type'] ?? '');
+            }
+            $catalogArray = Request::post('catalog', []);
+            $catalogArray = $this->filterCatalogRelations(is_array($catalogArray) ? $catalogArray : [], $modelType, $id);
             $node['update_time'] = time();
-            $node['pub_time'] = strtotime($node['pub_time']) ?: time();
-            $node['content'] = HtmlXss::clean($node['content']);
+            $node['pub_time'] = strtotime((string)($node['pub_time'] ?? '')) ?: time();
+            $node['content'] = HtmlXss::clean((string)($node['content'] ?? ''));
             // slug：优先使用手动输入，否则从标题生成
             if (!empty($node['slug'])) {
-                $node['slug'] = SlugHelper::generate($node['slug']);
+                $node['slug'] = SlugHelper::generate((string)$node['slug']);
             } elseif (!empty($node['title'])) {
-                $node['slug'] = SlugHelper::generate($node['title']);
+                $node['slug'] = SlugHelper::generate((string)$node['title']);
             }
             // slug 唯一性校验
             if (!empty($node['slug'])) {
@@ -272,15 +280,30 @@ class AbstractNodeType
                     $node['slug'] = $node['slug'] . '-' . $id;
                 }
             }
-            NodeRelation::delete(['node_id'=>$id]);
+            // 仅替换「非标签」的栏目关联，标签关联由 saveNodeTags 单独维护
+            $tagRelRows = DB::table('node_relation', 'nr')
+                ->leftJoin(['node', 'c'], 'nr.catalog_id=c.id')
+                ->where('nr.node_id', $id)
+                ->where('c.node_type', 'tag')
+                ->select('nr.catalog_id')
+                ->get(FETCH_ASSOC);
+            $existingTagIds = array_map('intval', array_column((array)$tagRelRows, 'catalog_id'));
+            $relDelete = DB::table('node_relation')->where('node_id', $id);
+            if ($existingTagIds !== []) {
+                $relDelete->whereNotIn('catalog_id', $existingTagIds);
+            }
+            $relDelete->delete();
             foreach ($catalogArray as $catalog_id=>$level){
                 NodeRelation::create(['node_id'=>$id,'catalog_id'=>$catalog_id,'level'=>$level]);
             }
             Node::updateAll($node,['id'=>$id]);
             // 保存自定义字段（node_meta）
-            Node::findById($id)->saveMeta(Request::post('meta', []));
-            // 保存标签（全量替换）
-            \zapcms\services\Tag::saveNodeTags($id, $this->parseTags(Request::post('tags', '')));
+            $metaPost = Request::post('meta', []);
+            Node::findById($id)->saveMeta(is_array($metaPost) ? $metaPost : []);
+            // 保存标签（仅当前端提交了 tags 字段时全量替换；未提交则保留原标签）
+            if (Request::post('tags', null) !== null) {
+                \zapcms\services\Tag::saveNodeTags($id, $this->parseTags(Request::post('tags', '')));
+            }
             // 保存多语言译文（translations）
             $this->saveTranslations($id);
             // 审计日志：编辑内容
@@ -316,8 +339,11 @@ class AbstractNodeType
                 // 分类节点（如单页栏目）自身即选中栏目
                 $this->catalogId = $id;
             } else {
-                $cid = NodeRelation::find(['node_id' => $id])
-                    ->select('catalog_id')->orderBy('level desc')->fetchColumn();
+                $cid = DB::table('node_relation', 'nr')
+                    ->leftJoin(['node', 'c'], 'nr.catalog_id=c.id')
+                    ->where('nr.node_id', $id)
+                    ->whereIn('c.node_type', ['category', 'page'])
+                    ->select('nr.catalog_id')->orderBy('nr.level desc')->fetchColumn();
                 $cid and $this->catalogId = (int) $cid;
             }
         }
@@ -360,8 +386,12 @@ class AbstractNodeType
     public function add()
     {
         if(Request::isPost()){
-            $node = Request::post('node');
-            $catalogArray = Request::post('catalog',[]);
+            $node = Request::post('node', []);
+            if (!is_array($node)) {
+                $node = [];
+            }
+            $catalogArray = Request::post('catalog', []);
+            $catalogArray = is_array($catalogArray) ? $catalogArray : [];
             // 只有通用发布表单（node/default/add）允许显式指定内容模型；
             // 模型专用入口（如 node/download/add）固定使用当前模型，忽略 POST 里的 node_type。
             // 仅接受已存在且非虚拟的模型，防止任意类型入库。
@@ -376,9 +406,9 @@ class AbstractNodeType
             $node['add_time'] = time();
             // slug：优先使用手动输入，否则从标题生成
             if (!empty($node['slug'])) {
-                $node['slug'] = SlugHelper::generate($node['slug']);
+                $node['slug'] = SlugHelper::generate((string)$node['slug']);
             } else {
-                $node['slug'] = SlugHelper::generate($node['title']);
+                $node['slug'] = SlugHelper::generate((string)($node['title'] ?? ''));
             }
             // slug 唯一性校验
             $exist = DB::table('node')->where('slug',$node['slug'])->fetchColumn();
@@ -386,32 +416,21 @@ class AbstractNodeType
                 $node['slug'] = $node['slug'] . '-' . time();
             }
             $node['update_time'] = time();
-            $node['content'] = HtmlXss::clean($node['content']);
-            $node['pub_time']  = strtotime($node['pub_time']) ?: time();
+            $node['content'] = HtmlXss::clean((string)($node['content'] ?? ''));
+            $node['pub_time']  = strtotime((string)($node['pub_time'] ?? '')) ?: time();
             $node = apply_filters('node_add',$node);
             $nodeModel = Node::create($node);
             // 保存自定义字段（node_meta）
-            $nodeModel->saveMeta(Request::post('meta', []));
-            // 保存标签（全量替换）
-            \zapcms\services\Tag::saveNodeTags((int)$nodeModel->id, $this->parseTags(Request::post('tags', '')));
+            $metaPost = Request::post('meta', []);
+            $nodeModel->saveMeta(is_array($metaPost) ? $metaPost : []);
+            // 保存标签（表单提交了 tags 字段才写入；空串代表清空标签）
+            if (Request::post('tags', null) !== null) {
+                \zapcms\services\Tag::saveNodeTags((int)$nodeModel->id, $this->parseTags(Request::post('tags', '')));
+            }
             // 保存多语言译文（translations）
             $this->saveTranslations((int) $nodeModel->id);
             // 栏目关联按内容模型过滤（服务端兜底，防止跨类型混选入库）
-            if ($catalogArray !== []) {
-                $validCatalogs = [];
-                // 分类项是 node（node_type='category'），内容模型存在 mime_type
-                $rows = DB::table('node')
-                    ->where('node_type', 'category')
-                    ->whereIn('id', array_map('intval', array_keys($catalogArray)))
-                    ->fetchAll();
-                foreach ((array) $rows as $row) {
-                    if ((string) ($row['mime_type'] ?? '') === $this->nodeType) {
-                        $cid = (int) $row['id'];
-                        $validCatalogs[$cid] = (int) ($catalogArray[$cid] ?? $row['level'] ?? 1);
-                    }
-                }
-                $catalogArray = $validCatalogs;
-            }
+            $catalogArray = $this->filterCatalogRelations($catalogArray, (string) $this->nodeType, (int) $nodeModel->id);
             foreach ($catalogArray as $catalog_id=>$level){
                 NodeRelation::create(['node_id'=>$nodeModel->id,'catalog_id'=>$catalog_id,'level'=>$level]);
             }
@@ -626,10 +645,41 @@ class AbstractNodeType
         return Catalog::instance()->get($id);
     }
 
+    /**
+     * 校验并过滤提交的栏目关联：只保留属于当前内容模型的分类（以及单页模型的自关联），
+     * 并统一以数据库中的栏目 level 入库，防止跨模型/标签 ID/非法层级混入 node_relation。
+     */
+    protected function filterCatalogRelations(array $catalogArray, string $modelType, int $nodeId = 0): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', array_keys($catalogArray)), fn($v) => $v > 0)));
+        if ($ids === [] || $modelType === '' || $modelType === 'default') {
+            return [];
+        }
+        $nodeTypes = $modelType === 'page' ? ['category', 'page'] : ['category'];
+        $rows = DB::table('node')
+            ->where('node_type', '!=', 'tag')
+            ->whereIn('id', $ids)
+            ->get(FETCH_ASSOC);
+        $out = [];
+        foreach ((array) $rows as $row) {
+            $rowType = (string) ($row['node_type'] ?? '');
+            $allowed = in_array($rowType, $nodeTypes, true)
+                && (string) ($row['mime_type'] ?? '') === $modelType;
+            if ($allowed) {
+                $cid = (int) $row['id'];
+                $out[$cid] = (int) ($row['level'] ?? 1);
+            }
+        }
+        return $out;
+    }
+
     protected function getCurrentCatalogPath(){
         if(!$this->catalogId && !empty($this->nodeId)){
-            $this->catalogId = NodeRelation::find(['node_id'=>$this->nodeId])
-                ->select('catalog_id')->orderBy('catalog_id desc')->fetchColumn();
+            $this->catalogId = DB::table('node_relation', 'nr')
+                ->leftJoin(['node', 'c'], 'nr.catalog_id=c.id')
+                ->where('nr.node_id', (int)$this->nodeId)
+                ->whereIn('c.node_type', ['category', 'page'])
+                ->select('nr.catalog_id')->orderBy('nr.level desc')->fetchColumn();
         }
         if(!$this->catalogId){
             return [];

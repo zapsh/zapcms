@@ -427,7 +427,11 @@ $typeNode = [
     });
 
     // 顶部栏目导航下拉：点击切换（不依赖 Bootstrap JS），桌面端另由 CSS hover 触发
-    document.addEventListener('click', function (e) {
+    // 先移除上一次挂载的监听器，避免局部刷新或重复渲染时叠加多个点击处理
+    if (window.__zapTopCatalogClickHandler) {
+        document.removeEventListener('click', window.__zapTopCatalogClickHandler);
+    }
+    window.__zapTopCatalogClickHandler = function (e) {
         var toggle = e.target.closest('.zap-top-catalog-toggle');
         if (toggle) {
             e.preventDefault();
@@ -450,6 +454,7 @@ $typeNode = [
                 if (t) { t.setAttribute('aria-expanded', 'false'); }
             });
         }
-    });
+    };
+    document.addEventListener('click', window.__zapTopCatalogClickHandler);
 })();
 </script>

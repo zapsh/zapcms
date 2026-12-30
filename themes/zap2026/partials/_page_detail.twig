@@ -1,0 +1,43 @@
+{# 通用单页/页面型栏目正文（page.twig / node.twig / faq-page.twig 共用） #}
+{% set detailData = apply_filters('zap2026_detail_data', {}, node) %}
+{% set showMeta = showMeta|default(false) %}
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            <article class="single-post z-detail-card">
+                <header class="entry-header">
+                    {% if (detailData.cat ?? null) is not null %}
+                        <a class="z-detail-cat" href="{{ detailData.cat.url }}">{{ detailData.cat.title }}</a>
+                    {% endif %}
+                    <h1 class="entry-title">{{ node.title }}</h1>
+                    {% if showMeta %}
+                    <ul class="entry-meta">
+                        {% if node.pub_time is not empty %}<li><i class="fa fa-calendar-o"></i> {{ node.pub_time|date('Y-m-d') }}</li>{% endif %}
+                        {% if (node.hits ?? 0) > 0 %}<li><i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</li>{% endif %}
+                    </ul>
+                    {% endif %}
+                </header>
+                {% if (node.image ?? '') != '' %}
+                <div class="post-thumbnail">
+                    <img src="{{ thumb(node.image, node_config(node.node_type|default('page'), 'detail_image_width', 750), node_config(node.node_type|default('page'), 'detail_image_height', 480)) }}"
+                         class="img-fluid" alt="{{ node.title }}">
+                </div>
+                {% endif %}
+                <div class="entry-content">
+                    {{ (node.content ?? '')|raw }}
+                </div>
+                {% if (detailData.cat ?? null) is not null and (node.node_type ?? '') != 'page' or (detailData.backTitle ?? '') != '' and (node.node_type ?? '') == 'faq' %}
+                <div class="z-detail-foot">
+                    <a href="{{ detailData.backUrl }}" class="z-back-link"><i class="fa fa-arrow-left"></i> {{ __t('front.back_to_list', '返回列表') }}{{ detailData.backTitle }}</a>
+                </div>
+                {% endif %}
+            </article>
+        </div>
+    </div>
+</div>

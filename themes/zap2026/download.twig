@@ -1,0 +1,53 @@
+{% extends 'layout/default.twig' %}
+
+{% block content %}
+{% set enriched = apply_filters('zap2026_list_items', [node], { mime: 'download' }) %}
+{% set item = enriched|first|default(node) %}
+{{ include('partials/_breadcrumb.twig') }}
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            <article class="single-post z-detail-card">
+                <header class="entry-header">
+                    {% set detailData = apply_filters('zap2026_detail_data', {}, node) %}
+                    {% if detailData.cat %}<a class="z-detail-cat" href="{{ detailData.cat.url }}">{{ detailData.cat.title }}</a>{% endif %}
+                    <h1 class="entry-title">{{ node.title }}</h1>
+                    <ul class="entry-meta">
+                        {% if node.pub_time is not empty %}<li><i class="fa fa-calendar-o"></i> {{ node.pub_time|date('Y-m-d') }}</li>{% endif %}
+                        {% if (node.hits ?? 0) > 0 %}<li><i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</li>{% endif %}
+                    </ul>
+                </header>
+
+                <div class="z-dl-hero-box">
+                    <div class="z-dl-badge z-dl-badge-lg"><i class="fa {{ item.fileIcon|default('fa-file-o') }}"></i><span>{{ item.fileExt|default('FILE') }}</span></div>
+                    <div class="z-dl-hero-info">
+                        <div class="z-dl-hero-meta">
+                            {% if (item.fileSize ?? '') != '' %}<span>{{ __t('front.file_size', '文件大小') }}：<strong>{{ item.fileSize }}</strong></span>{% endif %}
+                            {% if (item.fileExt ?? '') != '' %}<span>{{ __t('front.file_ext', '文件格式') }}：<strong>{{ item.fileExt }}</strong></span>{% endif %}
+                        </div>
+                        {% if (item.fileUrl ?? '') != '' %}
+                            <a href="{{ item.fileUrl }}" class="z-btn-primary" download="{{ node.title }}"><i class="fa fa-download"></i> {{ __t('front.download_now', '立即下载') }}</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% if (node.content ?? '')|trim != '' %}
+                <div class="entry-content">{{ node.content|raw }}</div>
+                {% endif %}
+
+                {% if detailData.cat %}
+                <div class="z-detail-foot">
+                    <a href="{{ detailData.backUrl }}" class="z-back-link"><i class="fa fa-arrow-left"></i> {{ __t('front.back_to_list', '返回列表') }}{{ detailData.backTitle }}</a>
+                </div>
+                {% endif %}
+            </article>
+        </div>
+    </div>
+</div>
+{% endblock %}

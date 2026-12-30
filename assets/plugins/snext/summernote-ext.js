@@ -26,9 +26,9 @@
 
       context.memo('button.snfinder', function() {
         var button = ui.button({
-          contents: '<i class="fa fa-image"/> 图片',
-          tooltip: 'ZAP 文件管理器',
-          container: '.note-editor.note-frame',
+          contents: '<i class="fa fa-image"/>',
+          tooltip: '插入图片（媒体库）',
+          container: false,
           click: function(e) {
             Zap.finder({callback:'insertEditor',context:context});
             // context.invoke('editor.insertText', 'hello');

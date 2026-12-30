@@ -611,13 +611,91 @@ if(defined('IN_ZAPCMS') && !defined('IN_ZAPCMS_ADMIN')){
     }
 
     /**
-     * 首页精选产品：按置顶与浏览量/发布时间取前 4 个已发布产品（含价格与所属分类角标），并解析产品列表页链接。
+     * 取指定模型的某个分类及其全部子分类 ID 列表；分类不存在时返回 [-1] 保证查询结果为空。
      */
-    function basic_home_featured_products($limit = 4) {
+    function basic_home_category_subtree_ids(int $cid, string $mimeType): array {
+        $cid = (int) $cid;
+        if ($cid <= 0) return [];
+        try {
+            $cats = \zap\DB::table('node')->select('id', 'parent_id')
+                ->where('node_type', 'category')->where('mime_type', $mimeType)
+                ->get(FETCH_ASSOC) ?: [];
+            $children = [];
+            $exists   = false;
+            foreach ($cats as $c) {
+                $id = (int) $c['id'];
+                $children[(int) ($c['parent_id'] ?? 0)][] = $id;
+                if ($id === $cid) $exists = true;
+            }
+            if (!$exists) return [-1];
+            $out = [];
+            $stack = [$cid];
+            while ($stack) {
+                $cur = array_pop($stack);
+                if (isset($out[$cur])) continue;
+                $out[$cur] = true;
+                foreach ($children[$cur] ?? [] as $childId) {
+                    if (!isset($out[$childId])) $stack[] = $childId;
+                }
+            }
+            return array_map('intval', array_keys($out));
+        } catch (\Throwable $e) {
+            return [-1];
+        }
+    }
+
+    /**
+     * 按分类 ID 集合查询已发布节点 ID 列表（去重），供首页模块按栏目筛选内容使用。
+     */
+    function basic_home_node_ids_in_cats(string $modelType, array $catIds): array {
+        if ($catIds === []) return [];
+        try {
+            $rows = \zap\DB::table('node_relation', 'nr')
+                ->join(['node', 'n'], 'nr.node_id=n.id')
+                ->select('n.id')
+                ->whereIn('nr.catalog_id', $catIds)
+                ->where('n.node_type', $modelType)->where('n.status', 'publish')
+                ->get(FETCH_ASSOC) ?: [];
+            $ids = array_values(array_unique(array_filter(array_map('intval', array_column($rows, 'id')))));
+            return $ids !== [] ? $ids : [0];
+        } catch (\Throwable $e) {
+            return [0];
+        }
+    }
+
+    /**
+     * 规范化首页服务图标类名，兼容后台误填 fa-solid 前缀或常见 FA6 新命名（前台 basic 使用 FA4.7）。
+     */
+    function basic_home_icon_class($icon): string {
+        $raw = trim((string) $icon);
+        if ($raw === '') return '';
+        $raw = (string) preg_replace('/[^a-zA-Z0-9 _-]/', '', $raw);
+        $raw = (string) preg_replace('/\s+/', ' ', $raw);
+        $raw = preg_replace('/^(?:fa-solid|fa-regular|fa-brands|fa-light)\s+/i', 'fa ', $raw);
+        if (stripos($raw, 'fa-') === 0) $raw = 'fa ' . $raw;
+        $aliases = [
+            'fa-gear' => 'fa-cog', 'fa-gears' => 'fa-cogs', 'fa-house' => 'fa-home',
+            'fa-tv' => 'fa-television', 'fa-shield-halved' => 'fa-shield',
+            'fa-lightbulb' => 'fa-lightbulb-o', 'fa-clock' => 'fa-clock-o',
+            'fa-money-bill' => 'fa-money', 'fa-pen' => 'fa-pencil', 'fa-image' => 'fa-picture-o',
+            'fa-magnifying-glass' => 'fa-search', 'fa-envelope-o' => 'fa-envelope',
+        ];
+        $raw = strtr($raw, $aliases);
+        return $raw;
+    }
+
+    /**
+     * 首页精选产品：支持显示数量、来源分类（含子分类）与排序方式（hits/top/new）。
+     * 返回 ['items' => [...], 'listUrl' => string]。
+     */
+    function basic_home_featured_products($limit = 4, $cid = 0, $orderby = 'hits') {
         static $cache = [];
-        $key = (int) $limit;
-        if (isset($cache[$key])) {
-            return $cache[$key];
+        $key      = max(1, min(12, (int) $limit));
+        $cid      = max(0, (int) $cid);
+        $orderby  = in_array($orderby, ['hits', 'top', 'new'], true) ? $orderby : 'hits';
+        $cacheKey = $key . '|' . $cid . '|' . $orderby;
+        if (isset($cache[$cacheKey])) {
+            return $cache[$cacheKey];
         }
 
         $result = ['items' => [], 'listUrl' => ''];
@@ -640,11 +718,21 @@ if(defined('IN_ZAPCMS') && !defined('IN_ZAPCMS_ADMIN')){
             };
             $result['listUrl'] = $findMenuUrl(nav_menu('top'), '产品中心', 'products');
 
-            $rows = \zap\DB::table('node')
+            $q = \zap\DB::table('node')
                 ->select('id', 'title', 'slug', 'node_type', 'image', 'excerpt', 'description', 'pub_time', 'hits')
-                ->where('node_type', 'product')->where('status', 'publish')
-                ->orderBy('hits DESC, pub_time DESC, id DESC')
-                ->limit($key)->get(FETCH_ASSOC) ?: [];
+                ->where('node_type', 'product')->where('status', 'publish');
+            if ($cid > 0) {
+                $ids = basic_home_node_ids_in_cats('product', basic_home_category_subtree_ids($cid, 'product'));
+                $q->whereIn('id', $ids !== [] ? $ids : [0]);
+            }
+            if ($orderby === 'top') {
+                $q->orderBy('is_top DESC, pub_time DESC, id DESC');
+            } elseif ($orderby === 'new') {
+                $q->orderBy('pub_time DESC, id DESC');
+            } else {
+                $q->orderBy('hits DESC, pub_time DESC, id DESC');
+            }
+            $rows = $q->limit($key)->get(FETCH_ASSOC) ?: [];
             $rows = \zapcms\services\NodeMeta::attachList($rows, ['price']);
             $catLabels = function_exists('basic_product_cat_labels') ? basic_product_cat_labels(array_column($rows, 'id')) : [];
 
@@ -679,6 +767,7 @@ if(defined('IN_ZAPCMS') && !defined('IN_ZAPCMS_ADMIN')){
                 }
                 $priceVal = floatval($r['meta']['price'] ?? 0);
                 $result['items'][] = [
+                    'id'       => (int) $r['id'],
                     'title'    => (string) $r['title'],
                     'url'      => smart_node_url($r),
                     'image'    => $src,
@@ -691,7 +780,45 @@ if(defined('IN_ZAPCMS') && !defined('IN_ZAPCMS_ADMIN')){
             // 查询失败时静默返回空列表，首页不显示该区块
         }
 
-        $cache[$key] = $result;
+        $cache[$cacheKey] = $result;
         return $result;
+    }
+
+    /**
+     * 首页「最新动态」列表：支持显示数量、来源文章分类（含子分类）与排序方式（new/hits/top）。
+     * 仅使用请求内缓存，保存设置后首页立即生效（不依赖 300s 的 PageState 缓存）。
+     */
+    function basic_home_latest_news($limit = 4, $cid = 0, $orderby = 'new'): array {
+        static $cache = [];
+        $limit    = max(1, min(12, (int) $limit));
+        $cid      = max(0, (int) $cid);
+        $orderby  = in_array($orderby, ['new', 'hits', 'top'], true) ? $orderby : 'new';
+        $cacheKey = $limit . '|' . $cid . '|' . $orderby;
+        if (isset($cache[$cacheKey])) {
+            return $cache[$cacheKey];
+        }
+
+        $rows = [];
+        try {
+            $q = \zap\DB::table('node')
+                ->select('id', 'title', 'slug', 'node_type', 'image', 'excerpt', 'description', 'content', 'pub_time', 'hits')
+                ->where('node_type', 'article')->where('status', 'publish');
+            if ($cid > 0) {
+                $ids = basic_home_node_ids_in_cats('article', basic_home_category_subtree_ids($cid, 'article'));
+                $q->whereIn('id', $ids !== [] ? $ids : [0]);
+            }
+            if ($orderby === 'hits') {
+                $q->orderBy('hits DESC, pub_time DESC, id DESC');
+            } elseif ($orderby === 'top') {
+                $q->orderBy('is_top DESC, pub_time DESC, id DESC');
+            } else {
+                $q->orderBy('pub_time DESC, id DESC');
+            }
+            $rows = $q->limit($limit)->get(FETCH_ASSOC) ?: [];
+        } catch (\Throwable $e) {
+            $rows = [];
+        }
+        $cache[$cacheKey] = $rows;
+        return $rows;
     }
 }

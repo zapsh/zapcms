@@ -1,9 +1,14 @@
 {% set state = pageState %}
+{% set navPaths = catalog_path() %}
+{% set navPathIds = [] %}
+{% for p in navPaths %}{% if (p.id ?? 0) > 0 %}{% set navPathIds = navPathIds|merge([p.id ~ '']) %}{% endif %}{% endfor %}
 {% set nid = state.nodeId ?? null %}
 {% set hasNid = nid is not null and nid != '' %}
+{% set matchIds = navPathIds %}
+{% if hasNid %}{% set matchIds = matchIds|merge([nid ~ '']) %}{% endif %}
 <header id="zHeader" class="z-header">
     <div class="container z-header-inner">
-        <a href="{{ home_url() }}" class="z-brand">
+        <a href="{{ home_url() }}" class="z-brand" aria-label="{{ option('website.title', 'ZAP CMS') }}">
             <img src="{{ site_logo_url(theme_asset('img/zap_logo_blue.svg')) }}"{% if (option('website.logo', '') ?? '')|trim == '' %} width="112"{% else %} style="width:auto;max-width:220px;object-fit:contain;"{% endif %} alt="{{ option('website.title', 'ZAP CMS') }}">
         </a>
 
@@ -15,27 +20,50 @@
         <div class="collapse z-nav" id="zNav">
             <ul class="z-menu">
                 <li class="z-item{% if state.isHome %} is-active{% endif %}">
-                    <a href="{{ home_url() }}" class="z-link">{{ __t('front.home', '首页') }}</a>
+                    <a href="{{ home_url() }}" class="z-link"><span>{{ __t('front.home', '首页') }}</span></a>
                 </li>
                 {% for menu in catalogMenu %}
                     {% set children = menu.children|default([]) %}
                     {% set hasChildren = children is not empty %}
-                    {% set isActive = hasNid and (
-                        (menu.id ~ '') == (nid ~ '')
-                        or (menu.link_object is not null and menu.link_object != '' and (menu.link_object ~ '') == (nid ~ ''))
-                        or (menu.active ?? false)
-                    ) %}
+                    {% set itemIds = [] %}
+                    {% for key in ['id', 'ref_id', 'link_object'] %}
+                        {% set val = attribute(menu, key) ?? null %}
+                        {% if val is not empty and val != 0 %}{% set itemIds = itemIds|merge([val ~ '']) %}{% endif %}
+                    {% endfor %}
+                    {% set isActive = menu.active ?? false %}
+                    {% for tid in itemIds %}{% if tid in matchIds %}{% set isActive = true %}{% endif %}{% endfor %}
+                    {% if hasChildren and not isActive %}
+                        {% for child in children %}
+                            {% for key in ['id', 'ref_id', 'link_object'] %}
+                                {% set val = attribute(child, key) ?? null %}
+                                {% if val is not empty and (val ~ '') in matchIds %}{% set isActive = true %}{% endif %}
+                            {% endfor %}
+                            {% if child.active ?? false %}{% set isActive = true %}{% endif %}
+                        {% endfor %}
+                    {% endif %}
                     <li class="z-item{% if hasChildren %} has-dropdown{% endif %}{% if isActive %} is-active{% endif %}">
-                        <a href="{{ menu.url|default(node_url(menu)) }}" title="{{ menu.title }}"
-                           class="z-link{% if hasChildren %} z-link--toggle{% endif %}">
-                            {{ menu.title }}{% if hasChildren %}<i class="fa fa-angle-down z-caret"></i>{% endif %}
+                        <a href="{{ menu.url|default('#') }}" title="{{ menu.title }}"
+                           class="z-link{% if hasChildren %} z-link--toggle{% endif %}"
+                           {% if hasChildren %}aria-haspopup="true" aria-expanded="false"{% endif %}{% if menu.target|default('') == '_blank' %} target="_blank" rel="noopener"{% endif %}>
+                            <span>{{ menu.title }}</span>{% if hasChildren %}<i class="fa fa-angle-down z-caret"></i>{% endif %}
                         </a>
                         {% if hasChildren %}
                         <ul class="z-dropdown">
                             {% for child in children %}
-                                {% set childActive = hasNid and (child.id ?? null) is not null and (((child.id ~ '') == (nid ~ '')) or (child.active ?? false)) %}
-                                <li{% if childActive %} class="is-active"{% endif %}>
-                                    <a href="{{ child.url|default(node_url(child)) }}" title="{{ child.title }}">{{ child.title }}</a>
+                                {% set childIds = [] %}
+                                {% for key in ['id', 'ref_id', 'link_object'] %}
+                                    {% set val = attribute(child, key) ?? null %}
+                                    {% if val is not empty and val != 0 %}{% set childIds = childIds|merge([val ~ '']) %}{% endif %}
+                                {% endfor %}
+                                {% set childExact = false %}
+                                {% for cid in childIds %}
+                                    {% if (hasNid and cid == (nid ~ '')) or (navPathIds is not empty and cid == navPathIds|last) %}{% set childExact = true %}{% endif %}
+                                {% endfor %}
+                                <li{% if childExact %} class="is-active"{% endif %}>
+                                    <a href="{{ child.url|default('#') }}" title="{{ child.title }}"
+                                       {% if child.target|default('') == '_blank' %} target="_blank" rel="noopener"{% endif %}>
+                                        {{ child.title }}{% if childExact %}<i class="fa fa-check z-drop-check"></i>{% endif %}
+                                    </a>
                                 </li>
                             {% endfor %}
                         </ul>
@@ -46,7 +74,7 @@
 
             <div class="z-tools">
                 <form class="z-search" action="{{ append_url_suffix(locale_site_url('/search')) }}" role="search">
-                    <input type="text" name="q" placeholder="{{ __t('front.site_search', '站内搜索') }}..." autocomplete="off">
+                    <input type="text" name="q" placeholder="{{ __t('front.site_search', '站内搜索') }}..." autocomplete="off" value="{{ state.isSearch ? (query ?? '') : '' }}">
                     <button type="submit" aria-label="{{ __t('front.search', '搜索') }}"><i class="fa fa-search"></i></button>
                 </form>
                 {{ render_language_switcher('z-lang')|raw }}

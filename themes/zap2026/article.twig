@@ -2,35 +2,101 @@
 
 {% block content %}
 {% set nodeType = node.node_type ?? 'article' %}
+{% set detailData = apply_filters('zap2026_detail_data', {}, node) %}
 {{ include('partials/_breadcrumb.twig') }}
-<div class="container">
-    <div class="row">
-        {{ include('partials/_sidebar.twig') }}
-        <div class="col-sm-9">
-            <div class="content-wrap detail-wrap">
-                <div class="row">
-                    <div class="col-sm-12">
-                        <article class="single-post">
-                            <header class="entry-header">
-                                <h1 class="entry-title">{{ node.title }}</h1>
-                                <ul class="entry-meta">
-                                    <li><i class="fa fa-calendar"></i> {{ node.pub_time|date('Y-m-d') }}</li>
-                                    <li><i class="fa fa-eye"></i> {{ node.hits|default(0) }} {{ __t('front.views', '次浏览') }}</li>
-                                </ul>
-                            </header>
-                            {% if node.image is not empty %}
-                            <div class="post-thumbnail">
-                                <img src="{{ thumb(node.image, node_config(nodeType, 'detail_image_width', 750), node_config(nodeType, 'detail_image_height', 480)) }}"
-                                     class="img-fluid" alt="{{ node.title }}">
-                            </div>
-                            {% endif %}
-                            <div class="entry-content">
-                                {{ node.content|raw }}
-                            </div>
-                        </article>
+{% set zSidebarHtml = include('partials/_sidebar.twig') %}
+<div class="container z-page-container">
+    <div class="row g-4">
+        {% if zSidebarHtml|trim != '' %}
+            <div class="col-lg-3 z-sidebar-col">{{ zSidebarHtml|raw }}</div>
+            <div class="col-lg-9 z-content-col">
+        {% else %}
+            <div class="col-12 z-content-col">
+        {% endif %}
+            <article class="single-post z-detail-card">
+                <header class="entry-header">
+                    <div class="z-detail-cat-row">
+                        {% if detailData.cat %}
+                            <a class="z-detail-cat" href="{{ detailData.cat.url }}">{{ detailData.cat.title }}</a>
+                        {% endif %}
+                        {% if (node.is_top ?? 0) > 0 %}<span class="z-top-inline">{{ __t('front.is_top', '置顶') }}</span>{% endif %}
                     </div>
+                    <h1 class="entry-title">{{ node.title }}</h1>
+                    <ul class="entry-meta">
+                        {% if node.pub_time is not empty %}<li><i class="fa fa-calendar-o"></i> {{ node.pub_time|date('Y-m-d') }}</li>{% endif %}
+                        {% if (node.hits ?? 0) > 0 %}<li><i class="fa fa-eye"></i> {{ node.hits }} {{ __t('front.views', '次浏览') }}</li>{% endif %}
+                        {% if detailData.cat %}<li class="z-meta-cat"><i class="fa fa-folder-o"></i> {{ detailData.cat.title }}</li>{% endif %}
+                    </ul>
+                </header>
+
+                {% if (node.image ?? '') != '' %}
+                <div class="post-thumbnail">
+                    <img src="{{ thumb(node.image, node_config(nodeType, 'detail_image_width', 750), node_config(nodeType, 'detail_image_height', 480)) }}"
+                         class="img-fluid" alt="{{ node.title }}">
                 </div>
-            </div>
+                {% endif %}
+
+                <div class="entry-content">
+                    {{ node.content|raw }}
+                </div>
+
+                {% set kwRaw = (node.keywords ?? '')|trim %}
+                {% if kwRaw != '' %}
+                    <div class="z-tag-list">
+                        {% for kw in kwRaw|split(',') %}
+                            {% if kw|trim != '' %}<span class="z-tag-pill"><i class="fa fa-tag"></i> {{ kw|trim }}</span>{% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="z-detail-foot">
+                    <a href="{{ detailData.backUrl }}" class="z-back-link"><i class="fa fa-arrow-left"></i> {{ __t('front.back_to', '返回') }}{{ detailData.backTitle }}</a>
+                </div>
+            </article>
+
+            <nav class="z-prev-next" aria-label="{{ __t('front.prev_next_nav', '上下篇导航') }}">
+                <div class="z-pn-box z-pn-prev">
+                    <span class="z-pn-label"><i class="fa fa-angle-left"></i> {{ __t('front.prev_article', '上一篇') }}</span>
+                    {% if detailData.prev %}
+                        <a href="{{ detailData.prev.url }}" title="{{ detailData.prev.title }}">{{ detailData.prev.title }}</a>
+                    {% else %}
+                        <span class="z-pn-none">{{ __t('front.no_prev_article', '已经是第一篇') }}</span>
+                    {% endif %}
+                </div>
+                <div class="z-pn-box z-pn-next">
+                    <span class="z-pn-label">{{ __t('front.next_article', '下一篇') }} <i class="fa fa-angle-right"></i></span>
+                    {% if detailData.next %}
+                        <a href="{{ detailData.next.url }}" title="{{ detailData.next.title }}">{{ detailData.next.title }}</a>
+                    {% else %}
+                        <span class="z-pn-none">{{ __t('front.no_next_article', '已经是最后一篇') }}</span>
+                    {% endif %}
+                </div>
+            </nav>
+
+            {% if detailData.related is not empty %}
+            <section class="z-related-block">
+                <div class="z-body-head"><h2>{{ __t('front.related_articles', '相关阅读') }}</h2></div>
+                <div class="row g-4">
+                    {% for r in detailData.related %}
+                        <div class="col-12 col-sm-6 col-xl-3 z-rel-col">
+                            <div class="z-rel-card">
+                                <a href="{{ r.url }}" class="z-rel-media">
+                                    {% if r.coverSrc != '' %}
+                                        <img src="{{ r.coverSrc }}" alt="{{ r.title }}" loading="lazy">
+                                    {% else %}
+                                        <span class="z-thumb-empty"><i class="fa fa-picture-o"></i></span>
+                                    {% endif %}
+                                </a>
+                                <div class="z-rel-body">
+                                    <h3 class="z-rel-title"><a href="{{ r.url }}" title="{{ r.title }}">{{ r.title }}</a></h3>
+                                    <span class="z-rel-date">{{ r.pub_time|date('Y-m-d') }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
         </div>
     </div>
 </div>

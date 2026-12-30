@@ -1,40 +1,42 @@
-{% set state = pageState %}
+{% set layoutState = pageState %}
+{# 先解析栏目路径并回填 pageState.catalogPaths，供菜单 markActivePath 精确标记详情页所属栏目 #}
+{% set layoutPaths = catalog_path() %}
 {# 导航 / 页脚数据源：惰性取数（Nav 服务，请求级缓存），主题显示时才计算 #}
-{% set catalogMenu = nav_menu('top') %}
-{% set footerCatalogMenu = nav_menu('footer') %}
+{% set layoutMenu = nav_menu('top') %}
+{% set layoutFooterMenu = nav_menu('footer') %}
 
-{# ── SEO 兜底：控制器未设置 pageTitle 时统一补全 ── #}
-{% set siteTitle = (option('website.title', 'ZAP CMS') ?? '')|trim %}
-{% if siteTitle == '' %}{% set siteTitle = 'ZAP CMS' %}{% endif %}
-{% set siteSlogan = (option('website.slogan', '') ?? '')|trim %}
-{% set node = state.node ?? {} %}
-{% set nodeTitle = (node.title ?? '')|trim %}
+{# ── SEO 兜底：控制器未设置 pageTitle 时统一补全（全部使用 layout*/seo* 前缀，避免覆盖子模板 node 等变量） ── #}
+{% set seoSiteTitle = (option('website.title', 'ZAP CMS') ?? '')|trim %}
+{% if seoSiteTitle == '' %}{% set seoSiteTitle = 'ZAP CMS' %}{% endif %}
+{% set seoSiteSlogan = (option('website.slogan', '') ?? '')|trim %}
+{% set seoNode = layoutState.node ?? {} %}
+{% set seoNodeTitle = (seoNode.title ?? '')|trim %}
 
-{% if (state.pageTitle ?? '')|trim == '' %}
-  {% if state.is404 %}
-    {% set pageTitle = __t('front.title_not_found', '页面未找到') ~ ' - ' ~ siteTitle %}
-  {% elseif state.isSearch %}
-    {% set pageTitle = __t('front.title_search_result', '搜索结果') ~ ' - ' ~ siteTitle %}
-  {% elseif nodeTitle != '' and nodeTitle != siteTitle %}
-    {% set pageTitle = nodeTitle ~ ' - ' ~ siteTitle %}
-  {% elseif siteSlogan != '' %}
-    {% set pageTitle = siteTitle ~ ' - ' ~ siteSlogan %}
+{% if (layoutState.pageTitle ?? '')|trim == '' %}
+  {% if layoutState.is404 %}
+    {% set seoPageTitle = __t('front.title_not_found', '页面未找到') ~ ' - ' ~ seoSiteTitle %}
+  {% elseif layoutState.isSearch %}
+    {% set seoPageTitle = __t('front.title_search_result', '搜索结果') ~ ' - ' ~ seoSiteTitle %}
+  {% elseif seoNodeTitle != '' and seoNodeTitle != seoSiteTitle %}
+    {% set seoPageTitle = seoNodeTitle ~ ' - ' ~ seoSiteTitle %}
+  {% elseif seoSiteSlogan != '' %}
+    {% set seoPageTitle = seoSiteTitle ~ ' - ' ~ seoSiteSlogan %}
   {% else %}
-    {% set pageTitle = siteTitle %}
+    {% set seoPageTitle = seoSiteTitle %}
   {% endif %}
-  {% do state.offsetSet('pageTitle', pageTitle) %}
+  {% do layoutState.offsetSet('pageTitle', seoPageTitle) %}
 {% endif %}
 
-{% if (state.pageKeywords ?? '')|trim == '' %}
-  {% set pageKeywords = (node.keywords ?? '')|trim ?: (option('website.keywords', '') ?? '') %}
-  {% do state.offsetSet('pageKeywords', pageKeywords) %}
+{% if (layoutState.pageKeywords ?? '')|trim == '' %}
+  {% set seoKeywords = (seoNode.keywords ?? '')|trim ?: (option('website.keywords', '') ?? '') %}
+  {% do layoutState.offsetSet('pageKeywords', seoKeywords) %}
 {% endif %}
 
-{% if (state.pageDescription ?? '')|trim == '' %}
-  {% set pageDescription = (node.description ?? '')|trim %}
-  {% if pageDescription == '' %}{% set pageDescription = (node.excerpt ?? '')|striptags|trim %}{% endif %}
-  {% if pageDescription == '' %}{% set pageDescription = (option('website.description', '') ?? '')|trim %}{% endif %}
-  {% do state.offsetSet('pageDescription', pageDescription) %}
+{% if (layoutState.pageDescription ?? '')|trim == '' %}
+  {% set seoDesc = (seoNode.description ?? '')|trim %}
+  {% if seoDesc == '' %}{% set seoDesc = (seoNode.excerpt ?? '')|striptags|trim %}{% endif %}
+  {% if seoDesc == '' %}{% set seoDesc = (option('website.description', '') ?? '')|trim %}{% endif %}
+  {% do layoutState.offsetSet('pageDescription', seoDesc) %}
 {% endif %}
 
 <!DOCTYPE html>
@@ -42,15 +44,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {% set faviconUrl = site_favicon_url() %}
-    {% if faviconUrl != '' %}
-    <link rel="icon" href="{{ faviconUrl }}">
+    {% set seoFavicon = site_favicon_url() %}
+    {% if seoFavicon != '' %}
+    <link rel="icon" href="{{ seoFavicon }}">
     {% endif %}
-    {{ state.printMeta()|raw }}
+    {{ layoutState.printMeta()|raw }}
     <link href="{{ theme_url('css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ theme_url('css/font-awesome.min.css') }}" rel="stylesheet">
     <link href="{{ theme_asset('css/style.css') }}" rel="stylesheet">
-    {% if state.isHome %}
+    {% if layoutState.isHome %}
     <link href="{{ theme_url('css/swiper-bundle.min.css') }}" rel="stylesheet">
     <script src="{{ theme_url('js/swiper-bundle.min.js') }}"></script>
     {% endif %}
@@ -61,13 +63,15 @@
     {{ print_styles() }}
     <script>window.LANG = {{ lang_json() }};</script>
 </head>
-<body>
+<body class="z-body{% if not layoutState.isHome %} z-inner-body{% endif %}">
 
-{{ include('partials/_navbar.twig', { catalogMenu: catalogMenu }) }}
+{{ include('partials/_navbar.twig', { catalogMenu: layoutMenu }) }}
 
+<div class="z-page-main">
 {% block content %}{% endblock %}
+</div>
 
-{{ include('partials/_footer.twig', { footerCatalogMenu: footerCatalogMenu }) }}
+{{ include('partials/_footer.twig', { footerCatalogMenu: layoutFooterMenu }) }}
 
 <script src="{{ theme_url('js/bootstrap.bundle.min.js') }}"></script>
 
@@ -88,7 +92,7 @@
     if (header) {
         window.addEventListener('scroll', function () {
             header.classList.toggle('is-scrolled', window.scrollY > 10);
-        });
+        }, { passive: true });
     }
 
     // 移动端二级菜单：点击展开 / 收起（桌面端由 CSS hover 负责）
@@ -102,8 +106,11 @@
                 var willOpen = !item.classList.contains('open');
                 document.querySelectorAll('.z-menu .has-dropdown.open').forEach(function (o) {
                     o.classList.remove('open');
+                    var t = o.querySelector('.z-link--toggle');
+                    if (t) t.setAttribute('aria-expanded', 'false');
                 });
                 item.classList.toggle('open', willOpen);
+                toggler.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
             }
         });
     });
@@ -123,7 +130,7 @@
         btn.classList.toggle('show', window.scrollY > 300);
         window.addEventListener('scroll', function () {
             btn.classList.toggle('show', window.scrollY > 300);
-        });
+        }, { passive: true });
         btn.addEventListener('click', function () {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });

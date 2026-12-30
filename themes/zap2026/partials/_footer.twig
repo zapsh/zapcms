@@ -5,27 +5,34 @@
                 <a href="{{ home_url() }}" class="z-footer-brand">
                     <img src="{{ site_logo_url(theme_asset('img/zap_logo_blue.svg')) }}"{% if (option('website.logo', '') ?? '')|trim == '' %} width="120"{% else %} style="max-width:220px;object-fit:contain;"{% endif %} alt="{{ option('website.title', 'ZAP CMS') }}" />
                 </a>
-                <p class="z-footer-about">{{ (option('zap2026_home.about_us', ''))|striptags|slice(0, 120) }}</p> 
+                <p class="z-footer-about">{{ (option('zap2026_home.about_us', ''))|striptags|replace({'\n': ' ', '\r': ''})|trim|slice(0, 120) }}</p>
                 <div class="z-footer-contact">
-                    {% if option('website.tel') %}<p><i class="fa fa-phone"></i> {{ option('website.tel') }}</p>{% endif %}
-                    {% if option('website.email') %}<p><i class="fa fa-envelope-o"></i> {{ option('website.email') }}</p>{% endif %}
-                    {% if option('website.address') %}<p><i class="fa fa-map-marker"></i> {{ option('website.address') }}</p>{% endif %}
+                    {% if option('website.tel') %}<p><i class="fa fa-phone"></i> <span>{{ option('website.tel') }}</span></p>{% endif %}
+                    {% if option('website.email') %}<p><i class="fa fa-envelope-o"></i> <span>{{ option('website.email') }}</span></p>{% endif %}
+                    {% if option('website.address') %}<p><i class="fa fa-map-marker"></i> <span>{{ option('website.address') }}</span></p>{% endif %}
                 </div>
             </div>
             {% for menu in footerCatalogMenu %}
-                <div class="col-lg-2 col-6">
-                    <h4 class="z-footer-title">{{ menu.title }}</h4>
+                {% set fChildren = menu.children|default([]) %}
+                <div class="col-lg-2 col-6 col-sm-4">
+                    <h4 class="z-footer-title">
+                        <a href="{{ (menu.url ?? '') != '' ? menu.url : home_url() }}">{{ menu.title }}</a>
+                    </h4>
                     <ul class="z-footer-links">
-                        {% for child in menu.children|default([]) %}
-                            <li><a href="{{ child.url|default(node_url(child)) }}" title="{{ child.title }}">{{ child.title }}</a></li>
-                        {% endfor %}
+                        {% if fChildren is not empty %}
+                            {% for child in fChildren %}
+                                <li><a href="{{ (child.url ?? '') != '' ? child.url : node_url(child) }}" title="{{ child.title }}"{% if child.target|default('') == '_blank' %} target="_blank" rel="noopener"{% endif %}>{{ child.title }}</a></li>
+                            {% endfor %}
+                        {% else %}
+                            <li><a href="{{ (menu.url ?? '') != '' ? menu.url : home_url() }}" title="{{ menu.title }}">{{ __t('front.view_more', '查看详情') }} <i class="fa fa-angle-right"></i></a></li>
+                        {% endif %}
                     </ul>
                 </div>
             {% endfor %}
         </div>
         <div class="z-footer-bottom">
             <span>Copyright &copy; {{ now|date('Y') }} {{ option('website.copyright') }}</span>
-            <span class="z-footer-powered"><a href="https://www.zap.cn/zapcms">Powered by ZapCMS</a></span>
+            <span class="z-footer-powered"><a href="https://www.zap.cn/zapcms" target="_blank" rel="noopener">Powered by ZapCMS</a></span>
         </div>
     </div>
 </footer>

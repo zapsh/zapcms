@@ -34,14 +34,17 @@ class Editor
     public function create(string $name,$options = []){
         $this->setOptions($options);
         register_scripts(<<<EOF
-function createEditor(){
-$('{$name}').summernote({
+$('{$name}').not('.zap-editor-ready').each(function(){
+    var \$el = $(this);
+    \$el.addClass('zap-editor-ready');
+    \$el.summernote({
+    tooltip: false,
     imageAttributes: {
         icon: '<i class="note-icon-pencil"/>',
         figureClass: 'figureClass',
         figcaptionClass: 'captionClass',
-        captionText: 'Caption Goes Here.',
-        manageAspectRatio: true 
+        captionText: '',
+        manageAspectRatio: true
     },
     popover: {
         image: [
@@ -57,17 +60,16 @@ $('{$name}').summernote({
     ['font', ['bold', 'italic', 'underline', 'clear']],
     ['color', ['color']],
     ['para', ['ul', 'ol', 'paragraph']],
-    ['insert', ['link', 'picture', 'table', 'hr']],
-    ['view', ['fullscreen', 'codeview']],
-    ['snfinder',['snfinder']]
+    ['insert', ['link', 'table', 'hr']],
+    ['media', ['snfinder']],
+    ['view', ['fullscreen', 'codeview']]
   ],
     callbacks:{
         onImageUpload: {$this->options['image_upload']},
         onChange: {$this->options['on_change']}
     }
+    });
 });
-}
-createEditor();
 EOF,ASSETS_BODY_TEXT
 );
     }
@@ -84,31 +86,36 @@ function zapSendFiles(files) {
     
 }
 function zapSendFile(files) {
-    var \$this = $(this);   
-    console.log(\$this);
-    zapUploadFile(files[0],function(url){
-        \$this.summernote("insertImage", url);    
-    });    
-    
-    
+    var \$editorEl = $(this);
+    if (!files || !files.length) { return; }
+    for (var i = 0; i < files.length; i++) {
+        (function(fileItem){
+            zapUploadFile(fileItem, function(url){
+                \$editorEl.summernote("insertImage", url);
+            });
+        })(files[i]);
+    }
 }
 function zapUploadFile(file,callback) {
-  data = new FormData();
-  data.append("file", file);
+  var uploadData = new FormData();
+  uploadData.append("file", file);
   $.ajax({
-      data: data,
+      data: uploadData,
       type: "POST",
       url: "{$this->options['upload_url']}",
       cache: false,
       contentType: false,
       processData: false,
       dataType:'json',
-      success: function(data) {
-        if(data.code == 0){
-            callback(data.url);
+      success: function(res) {
+        if(res && res.code == 0){
+            callback(res.url);
         }else{
-            ZapToast.alert(data.msg, {bgColor: bgDanger, position: Toast_Pos_Center});
+            ZapToast.error((res && res.msg) ? res.msg : '图片上传失败');
         }
+      },
+      error: function(xhr) {
+        ZapToast.error('图片上传失败：' + xhr.status);
       }
   });
 }

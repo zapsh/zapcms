@@ -90,6 +90,8 @@ class Menu
         }
         // 兜底清理可能遗留的子级孤儿项
         DB::table('menu_items')->where('menu_id', $id)->delete();
+        // 删除菜单主表记录本身（原先漏删导致菜单永远无法真正删除）
+        DB::table(self::TABLE)->where('id', $id)->delete();
         MenuItem::instance()->clearMenuCache();
         return true;
     }
