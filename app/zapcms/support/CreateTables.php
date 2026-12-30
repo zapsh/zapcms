@@ -261,19 +261,6 @@ class CreateTables
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
 
-        Schema::dropIfExists('migrations');
-        Schema::create('migrations',function(TableSchema $table){
-            $table->integer('id')->autoIncrement();
-            $table->varchar('migration',191);
-            $table->integer('batch')->default('1');
-            $table->integer('executed_at')->default('0');
-
-            $table->addPrimaryKey('id');
-            $table->addIndex('idx_migration',['migration']);
-
-            $table->setTableEngine(TableSchema::ENGINE_INNODB);
-        });
-
         Schema::dropIfExists('node');
         Schema::create('node',function(TableSchema $table){
             $table->integer('id')->autoIncrement();
@@ -304,7 +291,8 @@ class CreateTables
             $table->addIndex('idx_author_id',['author_id']);
             $table->addIndex('idx_status',['status']);
             $table->addIndex('idx_node_type',['node_type']);
-            $table->addIndex('idx_slug',['slug']);
+            // 内容与分类法共用 node 表，slug 全局唯一保证路由解析确定
+            $table->addUniqueIndex('idx_slug_unique',['slug']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
@@ -317,6 +305,7 @@ class CreateTables
             $table->text('meta_value')->nullable();
 
             $table->addPrimaryKey('meta_id');
+            $table->addIndex('idx_object_meta',['object_id', 'meta_name']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
@@ -328,6 +317,7 @@ class CreateTables
             $table->integer('level')->nullable()->default('0');
 
             $table->addPrimaryKey(['catalog_id', 'node_id']);
+            $table->addIndex('idx_node_id',['node_id', 'catalog_id']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });
@@ -478,6 +468,7 @@ class CreateTables
 
             $table->addPrimaryKey(['object_type', 'object_id', 'locale']);
             $table->addIndex('idx_locale_slug',['locale', 'slug']);
+            $table->addIndex('idx_type_locale_slug',['object_type', 'locale', 'slug']);
 
             $table->setTableEngine(TableSchema::ENGINE_INNODB);
         });

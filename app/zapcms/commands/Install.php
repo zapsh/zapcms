@@ -5,7 +5,7 @@
  * 命令行一键安装 ZapCMS：
  *   1. 写入应用密钥 config.php (app_key) 与数据库连接 database.php
  *   2. 建立全部数据表（CreateTables，若已存在则重建）
- *   3. 写入基础数据（CreateBaseData，含管理员/演示账号、菜单、栏目、演示内容、迁移记录）
+ *   3. 写入基础数据（CreateBaseData，含管理员/演示账号、菜单、栏目、演示内容）
  *   4. 可选覆盖管理员(admin)密码 / 邮箱
  *
  *   php console zapcms:Install                              # 用现有配置安装（或全新库）
@@ -23,8 +23,7 @@
  *   # 指定应用密钥 / 管理员：
  *   php console zapcms:Install --app-key <64hex> -a '你的密码' -e admin@example.com
  *
- * 说明：CreateBaseData::install() 已包含 migrations 种子记录（id 24/25），
- *       安装后 Migrator 不会重复执行这些迁移，与「CreateSchema -b」全新安装语义一致。
+ * 说明：3.0 起移除数据库迁移系统，CreateTables / CreateBaseData 为表结构与基础数据的唯一真相源；
  *       如需 public/ 部署模式，安装完成后另跑：php console zapcms:MakePublic
  */
 
@@ -124,17 +123,17 @@ class Install extends Command
             return self::FAILURE;
         }
 
-        // ── 6) 是否已安装（migrations 表有记录即视为已安装） ──
+        // ── 6) 是否已安装（以 admin 业务表是否存在且含管理员为判定依据） ──
         $installed = false;
         try {
-            $row = DB::fetch("SELECT COUNT(*) AS c FROM {migrations}");
+            $row = DB::fetch("SELECT COUNT(*) AS c FROM {admin}");
             $installed = (int) ($row['c'] ?? 0) > 0;
         } catch (\Throwable $e) {
             $installed = false;
         }
 
         if ($installed && !$force) {
-            $output->writeln('<error>检测到 ZapCMS 已安装（migrations 表非空）。</error>');
+            $output->writeln('<error>检测到 ZapCMS 已安装（admin 表已有管理员数据）。</error>');
             $output->writeln('如需重建全部数据表并重新安装，请追加 -f 参数（会清空现有所有数据）：');
             $output->writeln('  php console zapcms:Install -f');
             return self::FAILURE;

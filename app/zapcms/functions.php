@@ -885,7 +885,7 @@ function smart_node_url(array $row, ?string $locale = null): string
 {
     $nodeType = $row['node_type'] ?? '';
 
-    // 分类项 / 标签项（WordPress 式：都是 node）
+    // 分类项 / 标签项（WordPress 式：都是 node；'catalog' 仅保留兼容旧数据）
     if (in_array($nodeType, ['catalog', 'category', 'tag'], true)) {
         $slug = $row['slug'] ?? '';
         $catalogPrefix = get_catalog_prefix();

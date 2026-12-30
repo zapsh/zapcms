@@ -145,22 +145,6 @@ class CreateBaseData
             ], true);
         });
 
-        Schema::alter('migrations',function (AlertTable $table){
-            $table->batchInsert([
-                ['id' => 24, 'migration' => '2026_11_09_000001_create_api_tokens', 'batch' => 1, 'executed_at' => 1794232982],
-                ['id' => 25, 'migration' => '2026_11_10_000002_merge_catalog_into_node', 'batch' => 2, 'executed_at' => 1794277040],
-                ['id' => 26, 'migration' => '2026_11_10_000003_add_tag_management_menu', 'batch' => 3, 'executed_at' => 1794310240],
-                ['id' => 27, 'migration' => '2026_11_11_000004_add_node_is_top', 'batch' => 4, 'executed_at' => 1794375781],
-                ['id' => 28, 'migration' => '2026_11_12_000005_add_article_meta_fields', 'batch' => 5, 'executed_at' => 1794459897],
-                ['id' => 29, 'migration' => '2026_11_12_000006_rename_article_source_to_copyright', 'batch' => 6, 'executed_at' => 1794470202],
-                ['id' => 30, 'migration' => '2026_11_12_000007_add_media_models', 'batch' => 7, 'executed_at' => 1794497422],
-                ['id' => 31, 'migration' => '2026_11_12_000008_create_jobs_table', 'batch' => 8, 'executed_at' => 1794499017],
-                ['id' => 32, 'migration' => '2026_11_16_000009_create_files_table', 'batch' => 9, 'executed_at' => 1794805871],
-                ['id' => 33, 'migration' => '2026_11_16_000010_file_field_for_media_models', 'batch' => 10, 'executed_at' => 1794814029],
-                ['id' => 34, 'migration' => '2026_11_19_000011_add_link_manager_menu', 'batch' => 11, 'executed_at' => 1795078286],
-            ], true);
-        });
-
         Schema::alter('node',function (AlertTable $table){
             $table->batchInsert([
                 ['id' => 28, 'author_id' => 1, 'node_type' => 'category', 'title' => '公司简介', 'slug' => 'about-us', 'excerpt' => NULL, 'content' => '<p>[公司名称] 是一家专注于互联网基础软件研发与云服务的高新技术企业。</p><p>我们深耕服务器管理软件领域，致力于为全球互联网服务提供商（IDC）、企业 IT 部门及个人开发者提供高效、稳定、安全的系统级解决方案。公司拥有资深的技术研发团队，始终坚持“技术驱动、服务至上”的理念。</p><p>我们的核心产品线包括：</p><p>邮件管理系统：为企业提供高可用、反垃圾、易扩展的邮件系统解决方案，保障企业通信安全与顺畅。</p><p>Linux服务器管理系统：基于 Linux 环境打造的强大主机控制面板，助力 IDC 服务商轻松实现虚拟主机的自动化部署与集中化管理。</p><p>未来，我们将持续在云计算和系统底层软件领域发力，为客户创造更大的商业价值。</p>', 'keywords' => '', 'description' => '', 'image' => '', 'hits' => 0, 'sort_order' => 0, 'comment_status' => NULL, 'comment_count' => 0, 'mime_type' => 'page', 'status' => 'publish', 'pub_time' => 1698301216, 'update_time' => 1794800784, 'add_time' => 1698301216, 'parent_id' => 0, 'path' => '28,', 'level' => 1, 'is_top' => 0],

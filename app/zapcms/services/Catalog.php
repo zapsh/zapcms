@@ -19,7 +19,7 @@ use zap\traits\SingletonTrait;
  *  - 分类项 = node（node_type='category'），层级靠 parent_id / path / level；
  *  - 标签项 = node（node_type='tag'，parent_id 恒为 0，扁平）；
  *  - 内容与分类/标签的多对多关系由 node_relation(catalog_id, node_id) 承载，
- *    catalog_id 此处语义为「分类项节点 id」；
+ *    catalog_id 此处语义为「分类项节点 id」（历史字段名，并非独立的 zap_catalog 表外键）；
  *  - 复用 Category 基类的树/路径逻辑（按 parent_id 建树、path 算面包屑）。
  */
 class Catalog extends Category

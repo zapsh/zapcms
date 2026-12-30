@@ -250,7 +250,7 @@ $active_tab = in_array($active_tab ?? 'account', ['account', 'security', 'activi
 
                 <?php if (!($api_tokens_ready ?? false)): ?>
                     <div class="alert alert-warning rounded-4 mb-0">
-                        api_tokens 表未创建，请先执行迁移：<code>php console zapcms:Migrate</code>
+                        api_tokens 表未创建，请检查数据库安装状态：<code>php console zapcms:Install</code>
                     </div>
                 <?php else: ?>
                     <div class="pf-card mb-3">

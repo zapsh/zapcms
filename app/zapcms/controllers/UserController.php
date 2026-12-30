@@ -404,7 +404,7 @@ class UserController extends AdminController
                 ->fetchAll();
             $apiTokensReady = true;
         } catch (\Throwable $e) {
-            // api_tokens 表未创建（迁移未执行）
+            // api_tokens 表未创建（数据库表结构未安装）
         }
         // 创建后的一次性明文展示
         $newApiToken = (string)session()->get('api_token_plaintext', '');
@@ -451,7 +451,7 @@ class UserController extends AdminController
         $token = ApiAuth::issue((int)Auth::user('id'), [], $ttl);
         if ($token === null) {
             Response::redirect(Url::action('User@profile', ['tab' => 'tokens']))
-                ->with('error', '创建失败：api_tokens 表不存在，请先执行迁移（php console zapcms:Migrate）');
+                ->with('error', '创建失败：api_tokens 表不存在，请检查数据库安装状态（php console zapcms:Install）');
         }
 
         session()->set('api_token_plaintext', $token);

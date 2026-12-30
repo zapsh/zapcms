@@ -173,8 +173,23 @@
   - 详情页统一品牌蓝视觉：文章详情补齐栏目胶囊、唯一 H1、浏览量/日期/栏目元信息、标签胶囊、上一篇/下一篇导航与同栏目相关阅读（排除自身）；产品详情新增主图+缩略图图集切换、价格过滤钩子（`mall_product_price`）与无价格兜底、产品简介摘要、咨询入口及单行 4 列相关产品，正文统一使用 `.entry-content`；`page`/`node`/`faq-page` 共用详情卡片
   - FAQ 列表补齐 H1 与计数、搜索过滤与清除按钮、无结果重置、分页；修复「全部展开/全部收起」按钮文案与禁用状态不同步问题，支持 Enter/Space 键盘切换并保持 `aria-expanded` 同步
   - 站内搜索改为全宽面板与本地化表单地址（保留关键词分页），摘要按块级标签转空格后截断消除粘连文字，修正浏览量字段为 `hits`；关键词高亮改为先 HTML 转义再包裹 `<mark>`（杜绝 XSS），空关键词提示与无结果页提供栏目快捷入口；404 页移除内联样式，统一品牌蓝 404 视觉、本地化搜索框、等高胶囊返回按钮及无 `#` 空链的栏目推荐
+- 前台路由与统一分类法基础架构优化（`Startup` / `CreateTables`）：
+  - 显式区分 `Startup::$controllerMatched` 与 `setNotFound` 的 `$notFound` 状态，使「控制器/方法约定 → slug 解析」的分发顺序更清晰；`resolveNodeBySlug()` 增加 `id ASC` 兜底排序，避免历史重复 slug 命中不确定
+  - 内容节点浏览量统一在 `Startup::serveNode()` 分发前累加并同步 `pageState.node.hits`，不再依赖是否由专属控制器接管；分类/标签归档页不累加内容浏览量
+  - 404 改为由 `initRoute()` 显式路由到 `NotFoundController`，`setNotFound` 回调增加幂等保护，修复原 `trigger404()` 与最终兜底重复输出整页 404 的问题
+  - 在 `CreateTables.php` 中补齐统一分类法索引：`zap_node.slug` 唯一索引、`zap_node_meta(object_id,meta_name)`、`zap_node_relation(node_id,catalog_id)`、`zap_translations(object_type,locale,slug)`
+  - 清理 `Category.php` 遗留 `zap_category` 注释、补充 `Catalog.php` 对 `node_relation.catalog_id` 语义与 `smart_node_url()` 兼容 `'catalog'` 值的说明；同步更新文档站路由/数据库/架构文档
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
+
+## [3.0.0] - 2026-12-30
+
+### 架构变更
+
+- **移除数据库迁移系统**：删除 `app/zapcms/migrations/` 全部迁移文件、`zapcms\database\Migration` / `Migrator` 类、`zapcms:Migrate` 命令及 `zap_migrations` 表与种子记录；`app/zapcms/support/CreateTables.php` 与 `CreateBaseData.php` 成为表结构、索引与基础数据的唯一真相源
+- 安装判定由 `migrations` 表改为 `admin` 业务表（`zapcms:Install`）；Web 安装向导与后台系统更新流程不再调用迁移执行器，仅保留可选的 `update.php` 升级脚本机制
+- 核心版本号 `ZAP_CMS_VERSION` 升至 `3.0.0`；数据库相关错误提示改为引导检查安装状态；README 与文档站同步移除迁移说明
+- 迁移方式：3.0 为全新基线，存量站点请备份数据后使用 `php console zapcms:Install -f` 按最新结构重建安装（会清空现有数据），或按 `CreateTables.php` 结构手工对齐
 
 ## 说明
 

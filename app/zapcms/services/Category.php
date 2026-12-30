@@ -13,23 +13,11 @@ namespace zapcms\services;
 use zap\DB;
 
 /**
- * Category
+ * Category — 通用树形分类法基类
  *
- *
- * CREATE TABLE `zap_category` (
- * `id` int(11) NOT NULL,
- * `name` varchar(255) NOT NULL,
- * `path` varchar(255) DEFAULT NULL,
- * `pid` int(11) NOT NULL,
- * `level` int(11) DEFAULT '0',
- * `sort_order` int(11) DEFAULT '0'
- * ) ENGINE=MyISAM DEFAULT CHARSET=utf8;
- *
- *
- *
- *
- * @table Table Schema
- *
+ * 通过构造参数绑定实际数据表与层级列名（parent_id / path / level），
+ * 当前由 Catalog 绑定到统一的 zap_node 表（node_type='category' / 'tag'），
+ * 不再存在独立的 zap_category 表。
  */
 class Category
 {

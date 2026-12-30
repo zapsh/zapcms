@@ -35,6 +35,8 @@ class Startup
     private string $method;
     private string $controllerClass;
     private bool $notFound = false;
+    /** 是否已由 parseUrlPath() 命中模块/控制器约定（命中则跳过 slug 查询） */
+    private bool $controllerMatched = false;
     private bool $hasParams;
 
     public function __construct()
@@ -77,6 +79,10 @@ class Startup
         });
 
         $router->setNotFound(function () {
+            // 已由 initRoute() 显式路由到 NotFoundController 时避免重复输出整页 404
+            if ($this->notFound) {
+                return;
+            }
             $this->notFound = true;
             (new \app\controllers\NotFoundController())->index();
         });
@@ -187,7 +193,7 @@ class Startup
         $path = $this->stripLocaleFromPath($path);
         $this->parseUrlPath($path);
 
-        if (!isset($this->controllerClass) || $this->notFound) {
+        if (!$this->controllerMatched) {
             $this->initRoute();
         }
 
@@ -276,13 +282,12 @@ class Startup
             $controllerClass = $this->namespace . '\\' . Router::convertToName($segments[0]) . 'Controller';
             if (class_exists($controllerClass)) {
                 $this->controllerClass = $controllerClass;
+                $this->controllerMatched = true;
                 unset($segments[0]);
-            } else {
-                $this->notFound = true;
-            }
-            if (!$this->notFound && isset($segments[1]) && preg_match('/^[a-z][a-z0-9-_]+$/i', $segments[1])) {
-                $this->method = lcfirst(Router::convertToName($segments[1]));
-                unset($segments[1]);
+                if (isset($segments[1]) && preg_match('/^[a-z][a-z0-9-_]+$/i', $segments[1])) {
+                    $this->method = lcfirst(Router::convertToName($segments[1]));
+                    unset($segments[1]);
+                }
             }
         }
 
@@ -304,12 +309,12 @@ class Startup
         unset($segments[0]);                            // 去掉 URL 前缀
         // 剩余段原样传给 ModController::_invoke($module, $params)
         $this->controllerClass = '\app\controllers\ModController';
+        $this->controllerMatched = true;
         $this->method          = $module;               // _invoke 的 $module 参数
         $this->router->params  = array_values($segments); // _invoke 的 $params 参数
         $this->hasParams       = !empty($this->router->params);
     }
 
-    /**
     /**
      * 剥离 URL 前面的语言前缀，并设定当前语言
      *
@@ -360,8 +365,10 @@ class Startup
             }
         }
 
+        // 正常数据下 slug 全局唯一；保留按 id 升序兜底，避免历史重复 slug 导致结果不确定
         $node = Node::where('slug', $slug)
             ->where('status', Node::STATUS_PUBLISH)
+            ->orderBy('id', 'ASC')
             ->fetch(FETCH_ASSOC);
 
         if (!$node) {
@@ -510,6 +517,13 @@ class Startup
     {
         $isTerm = in_array($node['node_type'], ['category', 'tag'], true);
 
+        // 内容节点浏览量统一在此累加（与是否由专属控制器接管无关）；
+        // 分类/标签归档页不计入内容浏览量。
+        if (!$isTerm && (int) ($node['id'] ?? 0) > 0) {
+            DB::update('node', ['hits' => DB::raw('hits+1')], ['id' => $node['id']]);
+            $node['hits'] = (int) ($node['hits'] ?? 0) + 1;
+        }
+
         // 分类项/标签项（taxonomy term）自身就是 node，直接作为 pageState->catalog 供面包屑/SEO 使用
         if ($isTerm) {
             $pageState->catalog = Translator::apply((array) $node, Locale::current());
@@ -528,8 +542,8 @@ class Startup
             if (!$this->resetRoute('catalog', 'index')) {
                 $this->resetRoute('node', $node['node_type']);
             }
-        } else if (!$this->resetRoute($node['node_type'], empty($node['mime_type']) ? 'index' : $node['mime_type'])) {
-            DB::update('node', ['hits' => DB::raw('hits+1')], ['id' => $node['id']]);
+        } elseif (!$this->resetRoute($node['node_type'], empty($node['mime_type']) ? 'index' : $node['mime_type'])) {
+            // 无专属控制器时统一回退 NodeController（浏览量已在上方统一累加）
             $this->resetRoute('node', $node['node_type']);
         }
         $pageState->isNode = !$isTerm;
@@ -585,7 +599,9 @@ class Startup
         }
 
         if ($slug) {
-            $this->router->trigger404();
+            // 显式路由到 404 控制器，由 dispatchFrontend() 统一调用一次，避免重复渲染
+            $this->resetRoute('NotFound', 'index');
+            return;
         }
 
         // 首页
@@ -601,6 +617,10 @@ class Startup
         $this->controller = $controller;
         $this->method = $action;
         $this->controllerClass = $this->namespace . '\\' . Router::convertToName($this->controller) . 'Controller';
-        return class_exists($this->controllerClass);
+        if (class_exists($this->controllerClass)) {
+            $this->controllerMatched = true;
+            return true;
+        }
+        return false;
     }
 }

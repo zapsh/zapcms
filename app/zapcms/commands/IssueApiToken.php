@@ -62,7 +62,7 @@ class IssueApiToken extends Command
 
         $token = ApiAuth::issue($adminId, $scopes, $ttl);
         if ($token === null) {
-            $this->out->writeln('<error>签发失败（api_tokens 表可能未创建，请先执行 php console zapcms:Migrate）</error>');
+            $this->out->writeln('<error>签发失败（api_tokens 表可能未创建，请检查安装状态：php console zapcms:Install）</error>');
             return self::FAILURE;
         }
 

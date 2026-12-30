@@ -11,6 +11,11 @@ $canEdit = !empty($can_edit);
  * @var array $options
  * @var array $server
  * @var array $cache
+ * @var bool $crypto_available
+ * @var bool $can_edit
+ * @var string $csrf_token
+ * @var string $csrf_token_name
+ * @var string $csrf_token_hash
  */
 ?>
 
