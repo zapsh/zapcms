@@ -300,6 +300,8 @@ function importBaseDataAction()
         $schema = new \zapcms\support\CreateTables();
         $schema->installBaseData();
         $schema->installDemoData();
+        // 新装站点已按 3.0 结构建表，把当前迁移标记为已执行，升级时只跑新增迁移
+        (new \zapcms\database\Migrator())->markAllAsRun();
         ob_get_clean();
 
         // 写入最终数据库配置文件

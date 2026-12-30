@@ -145,6 +145,13 @@ class CreateBaseData
             ], true);
         });
 
+        // 3.0 基线迁移：全新安装已按 3.0 结构建表，直接标记为已执行
+        Schema::alter('migrations',function (AlertTable $table){
+            $table->batchInsert([
+                ['id' => 1, 'migration' => '2026_12_30_000001_zap30_baseline', 'batch' => 1, 'executed_at' => 1798600000],
+            ], true);
+        });
+
         Schema::alter('node',function (AlertTable $table){
             $table->batchInsert([
                 ['id' => 28, 'author_id' => 1, 'node_type' => 'category', 'title' => '公司简介', 'slug' => 'about-us', 'excerpt' => NULL, 'content' => '<p>[公司名称] 是一家专注于互联网基础软件研发与云服务的高新技术企业。</p><p>我们深耕服务器管理软件领域，致力于为全球互联网服务提供商（IDC）、企业 IT 部门及个人开发者提供高效、稳定、安全的系统级解决方案。公司拥有资深的技术研发团队，始终坚持“技术驱动、服务至上”的理念。</p><p>我们的核心产品线包括：</p><p>邮件管理系统：为企业提供高可用、反垃圾、易扩展的邮件系统解决方案，保障企业通信安全与顺畅。</p><p>Linux服务器管理系统：基于 Linux 环境打造的强大主机控制面板，助力 IDC 服务商轻松实现虚拟主机的自动化部署与集中化管理。</p><p>未来，我们将持续在云计算和系统底层软件领域发力，为客户创造更大的商业价值。</p>', 'keywords' => '', 'description' => '', 'image' => '', 'hits' => 0, 'sort_order' => 0, 'comment_status' => NULL, 'comment_count' => 0, 'mime_type' => 'page', 'status' => 'publish', 'pub_time' => 1698301216, 'update_time' => 1794800784, 'add_time' => 1698301216, 'parent_id' => 0, 'path' => '28,', 'level' => 1, 'is_top' => 0],

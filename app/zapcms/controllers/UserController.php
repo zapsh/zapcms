@@ -451,7 +451,7 @@ class UserController extends AdminController
         $token = ApiAuth::issue((int)Auth::user('id'), [], $ttl);
         if ($token === null) {
             Response::redirect(Url::action('User@profile', ['tab' => 'tokens']))
-                ->with('error', '创建失败：api_tokens 表不存在，请检查数据库安装状态（php console zapcms:Install）');
+                ->with('error', '创建失败：api_tokens 表不存在，请先执行数据库迁移（php console zapcms:Migrate）');
         }
 
         session()->set('api_token_plaintext', $token);

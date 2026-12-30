@@ -5,7 +5,7 @@
  * 命令行一键安装 ZapCMS：
  *   1. 写入应用密钥 config.php (app_key) 与数据库连接 database.php
  *   2. 建立全部数据表（CreateTables，若已存在则重建）
- *   3. 写入基础数据（CreateBaseData，含管理员/演示账号、菜单、栏目、演示内容）
+ *   3. 写入基础数据（CreateBaseData，含管理员/演示账号、菜单、栏目、演示内容、3.0 迁移记录）
  *   4. 可选覆盖管理员(admin)密码 / 邮箱
  *
  *   php console zapcms:Install                              # 用现有配置安装（或全新库）
@@ -23,7 +23,8 @@
  *   # 指定应用密钥 / 管理员：
  *   php console zapcms:Install --app-key <64hex> -a '你的密码' -e admin@example.com
  *
- * 说明：3.0 起移除数据库迁移系统，CreateTables / CreateBaseData 为表结构与基础数据的唯一真相源；
+ * 说明：3.0 已清除全部 2.x 历史迁移，仅保留 3.0 基线迁移；CreateTables / CreateBaseData
+ *       定义全新安装结构并写入 3.0 基线迁移记录，存量站点升级使用 php console zapcms:Migrate；
  *       如需 public/ 部署模式，安装完成后另跑：php console zapcms:MakePublic
  */
 

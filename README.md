@@ -2,12 +2,12 @@
 
 轻量级 PHP 内容管理系统
 
-- 当前版本：`3.0.0`
+- 当前版本：`3.0.1`
 - 许可协议：[MIT](LICENSE)
 
 ## 特性
 
-- **数据库**：MySQL 8+ 与 SQLite3（PostgreSQL 尚未在 CMS 安装/建表/备份层适配）；3.0 起移除迁移系统，`CreateTables` / `CreateBaseData` 为表结构与基础数据的唯一真相源
+- **数据库**：MySQL 8+ 与 SQLite3（PostgreSQL 尚未在 CMS 安装/建表/备份层适配）；3.0 清除全部 2.x 历史迁移，仅保留 `2026_12_30_000001_zap30_baseline` 基线迁移，`CreateTables` / `CreateBaseData` 定义全新安装结构
 - **主题机制**：`themes/` 下每个目录即一个完整主题（支持PHP 、 Twig 模版）
 - **模块扩展**：`mods/` 存放可插拔模块，支持独立路由、自动加载与后台入口
 - **一键安装**：Web 安装向导或命令行 `zapcms:Install` 两种方式
@@ -90,6 +90,7 @@ php console <command> [options]
 | 命令 | 说明 |
 |---|---|
 | `zapcms:Install` | 一键安装：写入配置、建表、导入基础数据（`-f` 重建全部表） |
+| `zapcms:Migrate` | 执行数据库迁移；`-s` 查看状态，`-m` 标记全部为已执行，`-r` 回滚最后一批（`--batch=N` 指定批次） |
 | `zapcms:CreateSchema` | 创建数据表结构 |
 | `zapcms:DropTable` | 删除数据表 |
 | `zapcms:UpdateBaseData` | 更新基础数据 |
@@ -156,6 +157,8 @@ app/
     ├── Bootstrap.php        # 后台路由注册
     ├── controllers/         # 后台控制器
     ├── models/              # 数据模型
+    ├── migrations/          # 数据库迁移（3.0 基线迁移）
+    ├── database/            # 迁移基类与执行器
     ├── services/            # 业务服务
     ├── support/             # 建表 / 基础数据等支撑类
     ├── commands/            # console 命令

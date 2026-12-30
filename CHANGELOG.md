@@ -182,14 +182,22 @@
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
 
+## [3.0.1] - 2026-12-30
+
+### 迁移基线修正
+
+- 保留数据库迁移机制与 `zapcms:Migrate` 命令，清除全部 2.x 历史迁移文件，新增唯一基线迁移 `2026_12_30_000001_zap30_baseline`：补齐 `is_top` 字段、`node.slug` 唯一索引、统一分类法索引与 3.0 菜单语义图标（幂等且不覆盖业务数据）
+- `CreateTables.php` 恢复 `zap_migrations` 表；`CreateBaseData.php` 仅写入 3.0 基线迁移记录；Web 安装向导与后台系统更新继续执行迁移标记 / 执行流程
+- 核心版本号 `ZAP_CMS_VERSION` 同步至 `3.0.1`，README 与文档站同步为 3.0 迁移基线说明
+
 ## [3.0.0] - 2026-12-30
 
 ### 架构变更
 
-- **移除数据库迁移系统**：删除 `app/zapcms/migrations/` 全部迁移文件、`zapcms\database\Migration` / `Migrator` 类、`zapcms:Migrate` 命令及 `zap_migrations` 表与种子记录；`app/zapcms/support/CreateTables.php` 与 `CreateBaseData.php` 成为表结构、索引与基础数据的唯一真相源
-- 安装判定由 `migrations` 表改为 `admin` 业务表（`zapcms:Install`）；Web 安装向导与后台系统更新流程不再调用迁移执行器，仅保留可选的 `update.php` 升级脚本机制
-- 核心版本号 `ZAP_CMS_VERSION` 升至 `3.0.0`；数据库相关错误提示改为引导检查安装状态；README 与文档站同步移除迁移说明
-- 迁移方式：3.0 为全新基线，存量站点请备份数据后使用 `php console zapcms:Install -f` 按最新结构重建安装（会清空现有数据），或按 `CreateTables.php` 结构手工对齐
+- **清除旧版迁移并建立 3.0 基线**：删除 `app/zapcms/migrations/` 下全部 2.x 迁移文件与 `CreateBaseData.php` 中 24–34 号旧迁移记录；`app/zapcms/support/CreateTables.php` 与 `CreateBaseData.php` 为全新安装的表结构、索引与基础数据真相源，存量站点通过 `php console zapcms:Migrate` 执行 3.0 基线迁移升级
+- 安装判定由 `migrations` 表改为 `admin` 业务表（`zapcms:Install`）；Web 安装向导与后台系统更新流程保留迁移执行器与 `update.php` 升级脚本机制
+- 核心版本号 `ZAP_CMS_VERSION` 升至 `3.0.0`；数据库相关错误提示改为引导检查安装状态；README 与文档站同步移除旧版迁移说明
+- 升级方式：存量站点请先备份数据，升级后执行 `php console zapcms:Migrate` 应用 3.0 基线迁移；如需全新安装，可执行 `php console zapcms:Install -f`（会清空现有数据）
 
 ## 说明
 
