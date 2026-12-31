@@ -11,6 +11,7 @@ use zapcms\services\Mailer;
 use zapcms\services\Option;
 use zapcms\services\SlugHelper;
 use zapcms\services\storage\Secret;
+use zapcms\support\SysInfo;
 use zap\http\Request;
 use zap\http\Response;
 use zap\view\View;
@@ -834,6 +835,7 @@ class SystemController extends AdminController
         View::render("system.sysinfo",[
             'page_title' => '服务器信息',
             'page_subtitle' => '系统运行环境与配置详情',
+            'sysinfo' => SysInfo::collect(),
             'breadcrumbs' => [
                 ['title' => '控制台', 'url' => \zap\facades\Url::action('Index')],
                 ['title' => '服务器信息'],

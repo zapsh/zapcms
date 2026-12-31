@@ -179,6 +179,11 @@
   - 404 改为由 `initRoute()` 显式路由到 `NotFoundController`，`setNotFound` 回调增加幂等保护，修复原 `trigger404()` 与最终兜底重复输出整页 404 的问题
   - 在 `CreateTables.php` 中补齐统一分类法索引：`zap_node.slug` 唯一索引、`zap_node_meta(object_id,meta_name)`、`zap_node_relation(node_id,catalog_id)`、`zap_translations(object_type,locale,slug)`
   - 清理 `Category.php` 遗留 `zap_category` 注释、补充 `Catalog.php` 对 `node_relation.catalog_id` 语义与 `smart_node_url()` 兼容 `'catalog'` 值的说明；同步更新文档站路由/数据库/架构文档
+- 「服务器信息」页面（`/z-admin/system/sys-info`）整体优化（`SystemController::sysInfo()`、`SysInfo`、`views/system/sysinfo.php`）：
+  - 新增顶部「环境概览」条：ZapCMS 版本、PHP/SAPI、数据库版本与表数量、当前缓存驱动状态、磁盘占用百分比，并提供「复制环境信息」与「刷新」快捷操作
+  - 新增 `SysInfo::collect()` 统一采集运行环境：服务器信息补齐系统架构、服务器时间与时区、访问域名与磁盘空间进度条（按使用率预警）；PHP 环境补充运行模式、最大执行时间、当前内存占用 / 峰值进度条，并将 GD / cURL / OpenSSL 归入「环境支持」条；数据库卡片补充数据库位置（SQLite 相对路径 / MySQL 库名@主机）、大小与数据表数量，移除错放的 OpenSSL
+  - 缓存模块卡片显示已安装版本与启用状态（OPcache 区分已启用 / 未启用），新增可用数量统计与当前缓存驱动说明；已加载 PHP 模块改为按名称排序，支持实时筛选并同步「匹配 N / 共 M 个」计数与空态
+  - 修复窄屏下长文本被逐字截断的问题（改用 `overflow-wrap: anywhere` 并允许换行），适配暗色模式；迁移逻辑全部收敛至 `SysInfo` 类，视图仅负责渲染
 - `ApiController::input()` 参数显式可空；`AdminMenuController::save()` 移除冗余 `unset`
 - 修正 `config/database.sample.php` 键名、`config/security.sample.php` 新增项、`config/storage.php` 注释与 README 描述
 

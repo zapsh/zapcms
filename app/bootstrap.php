@@ -8,8 +8,8 @@
  *
  */
 
-const ZAP_CMS_VERSION = '3.0.2';
-const ZAP_CMS_RELEASE_DATE = '2026-12-30';
+const ZAP_CMS_VERSION = '3.0.3';
+const ZAP_CMS_RELEASE_DATE = '2026-12-31';
 
 define('APP_ROOT', dirname(__DIR__));
 
